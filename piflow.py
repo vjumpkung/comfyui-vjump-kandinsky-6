@@ -22,17 +22,35 @@ PIFLOW_DEFAULTS = {
 class DXPolicy:
     """Network-free DX policy over one flow-matching segment."""
 
-    def __init__(self, denoising_output, x_t_src, sigma_t_src, segment_size=1.0, shift=1.0, eps=1e-4):
+    def __init__(
+        self,
+        denoising_output,
+        x_t_src,
+        sigma_t_src,
+        segment_size=1.0,
+        shift=1.0,
+        eps=1e-4,
+    ):
         self.ndim = x_t_src.dim()
         self.shift = shift
         self.eps = eps
-        self.sigma_t_src = sigma_t_src.reshape(*sigma_t_src.size(), *((self.ndim - sigma_t_src.dim()) * [1]))
+        self.sigma_t_src = sigma_t_src.reshape(
+            *sigma_t_src.size(), *((self.ndim - sigma_t_src.dim()) * [1])
+        )
         self.raw_t_src = self._unwarp_t(self.sigma_t_src)
-        if isinstance(segment_size, torch.Tensor) and segment_size.dim() < self.raw_t_src.dim():
-            segment_size = segment_size.reshape(*segment_size.size(), *((self.raw_t_src.dim() - segment_size.dim()) * [1]))
+        if (
+            isinstance(segment_size, torch.Tensor)
+            and segment_size.dim() < self.raw_t_src.dim()
+        ):
+            segment_size = segment_size.reshape(
+                *segment_size.size(),
+                *((self.raw_t_src.dim() - segment_size.dim()) * [1]),
+            )
         self.raw_t_dst = (self.raw_t_src - segment_size).clamp(min=0)
         self.segment_size = (self.raw_t_src - self.raw_t_dst).clamp(min=eps)
-        self.denoising_output_x_0 = x_t_src.unsqueeze(1) - self.sigma_t_src.unsqueeze(1) * denoising_output
+        self.denoising_output_x_0 = (
+            x_t_src.unsqueeze(1) - self.sigma_t_src.unsqueeze(1) * denoising_output
+        )
 
     def _unwarp_t(self, sigma_t):
         return sigma_t / (self.shift + (1 - self.shift) * sigma_t)
@@ -45,13 +63,17 @@ class DXPolicy:
         t = t.clamp(min=0, max=1) * (n - 1)
         t0 = t.floor().to(torch.long).clamp(min=0, max=n - 2)
         t1 = t0 + 1
-        values = torch.gather(x, dim=1, index=torch.stack([t0, t1], dim=1).expand(-1, -1, *x.shape[2:]))
+        values = torch.gather(
+            x, dim=1, index=torch.stack([t0, t1], dim=1).expand(-1, -1, *x.shape[2:])
+        )
         return (t1 - t) * values[:, 0] + (t - t0) * values[:, 1]
 
     def pi(self, x_t, sigma_t):
         sigma_t = sigma_t.reshape(*sigma_t.size(), *((self.ndim - sigma_t.dim()) * [1]))
         raw_t = self._unwarp_t(sigma_t)
-        x_0 = self._interpolate(self.denoising_output_x_0, (raw_t - self.raw_t_dst) / self.segment_size)
+        x_0 = self._interpolate(
+            self.denoising_output_x_0, (raw_t - self.raw_t_dst) / self.segment_size
+        )
         return (x_t - x_0) / sigma_t.clamp(min=self.eps)
 
 
@@ -60,7 +82,9 @@ def shift_timesteps(t, shift):
     return shift * t / (1 + (shift - 1) * t)
 
 
-def policy_rollout_fm(x_t_start, sigma_t_start, raw_t_start, raw_t_end, num_substeps, policy):
+def policy_rollout_fm(
+    x_t_start, sigma_t_start, raw_t_start, raw_t_end, num_substeps, policy
+):
     """Integrate ``policy.pi`` from ``raw_t_start`` to ``raw_t_end``."""
     shape = (x_t_start.size(0), *((x_t_start.dim() - 1) * [1]))
     raw_t_start = raw_t_start.reshape(shape)
@@ -81,7 +105,23 @@ def policy_rollout_fm(x_t_start, sigma_t_start, raw_t_start, raw_t_end, num_subs
     return x_t, sigma_t
 
 
-def rollout(dit, video, audio, context, pooled, *, steps, dtype, reference=None, transformer_options=None, callback=None, video_mask=None, video_clean=None, audio_mask=None, audio_clean=None):
+def rollout(
+    dit,
+    video,
+    audio,
+    context,
+    pooled,
+    *,
+    steps,
+    dtype,
+    reference=None,
+    transformer_options=None,
+    callback=None,
+    video_mask=None,
+    video_clean=None,
+    audio_mask=None,
+    audio_clean=None,
+):
     """Run the PiFlow segments; one DiT evaluation per segment.
 
     With ``video_mask``/``audio_mask`` the masked region of a stream is kept
@@ -106,7 +146,9 @@ def rollout(dit, video, audio, context, pooled, *, steps, dtype, reference=None,
         mm.throw_exception_if_processing_interrupted()
         segment = base_segment * (final_scale if index == steps - 1 else 1.0)
         raw_dst = max(raw_src - segment, eps)
-        num_substeps = max(int(round((raw_src - raw_dst) * params["num_policy_substeps"])), 1)
+        num_substeps = max(
+            int(round((raw_src - raw_dst) * params["num_policy_substeps"])), 1
+        )
         sigma_src = shift_timesteps(torch.full((batch,), raw_src, device=device), shift)
 
         # The rollout evaluates the DiT per segment, bypassing the sampler's cond
@@ -119,11 +161,15 @@ def rollout(dit, video, audio, context, pooled, *, steps, dtype, reference=None,
 
         if video_mask is not None:
             sigma = sigma_src.reshape(batch, *((video.ndim - 1) * [1]))
-            video = video * video_mask + (sigma * video_noise + (1 - sigma) * video_clean) * (1 - video_mask)
+            video = video * video_mask + (
+                sigma * video_noise + (1 - sigma) * video_clean
+            ) * (1 - video_mask)
 
         if audio_mask is not None:
             sigma = sigma_src.reshape(batch, *((audio.ndim - 1) * [1]))
-            audio = audio * audio_mask + (sigma * audio_noise + (1 - sigma) * audio_clean) * (1 - audio_mask)
+            audio = audio * audio_mask + (
+                sigma * audio_noise + (1 - sigma) * audio_clean
+            ) * (1 - audio_mask)
 
         v_out, a_out = dit(
             [video.to(dtype), audio.to(dtype)],
@@ -135,7 +181,9 @@ def rollout(dit, video, audio, context, pooled, *, steps, dtype, reference=None,
             collapse_grids=False,
         )
         video_grid = v_out.reshape(batch, n_grid, video.shape[1], *video.shape[2:])
-        audio_grid = a_out.reshape(batch, audio.shape[1], n_grid, audio.shape[2]).movedim(2, 1)
+        audio_grid = a_out.reshape(
+            batch, audio.shape[1], n_grid, audio.shape[2]
+        ).movedim(2, 1)
 
         updated = []
         x0_streams = []

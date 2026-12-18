@@ -1,6 +1,10 @@
 from comfy_api.latest import ComfyExtension
 
-from .loaders import VJumpKungKandinsky6AudioVAELoader, VJumpKungKandinsky6DualCLIPLoader, VJumpKungKandinsky6ModelLoader
+from .loaders import (
+    VJumpKungKandinsky6AudioVAELoader,
+    VJumpKungKandinsky6DualCLIPLoader,
+    VJumpKungKandinsky6ModelLoader,
+)
 from .nodes_k6 import (
     VJumpKungKandinsky6AddGuide,
     VJumpKungKandinsky6AddLatentGuide,

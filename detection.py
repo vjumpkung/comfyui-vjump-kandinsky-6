@@ -1,4 +1,5 @@
 """Checkpoint detection for the Kandinsky 6 joint video/audio DiT."""
+
 import math
 
 from .core_contract import DIT_CONFIG, GENERATION_DEFAULTS
@@ -64,7 +65,7 @@ _DIFFUSERS_INNER_NAMES = (
 def _native_key(key):
     for source, target in _DIFFUSERS_PREFIXES:
         if key.startswith(source):
-            key = target + key[len(source):]
+            key = target + key[len(source) :]
             break
     for source, target in _DIFFUSERS_INNER_NAMES:
         key = key.replace(source, target)
@@ -77,7 +78,7 @@ def _diffusers_renames(state_dict, key_prefix):
     for key in state_dict:
         if not key.startswith(key_prefix):
             continue
-        target = key_prefix + _native_key(key[len(key_prefix):])
+        target = key_prefix + _native_key(key[len(key_prefix) :])
         if target != key:
             if target in state_dict or target in targets:
                 raise ValueError(
@@ -110,14 +111,20 @@ def _detect_k6(state_dict, key_prefix):
 
     def count_blocks(stem):
         i = 0
-        while '{}{}.{}.videoT.self_attention.to_query.weight'.format(kp, stem, i) in state_dict \
-                or '{}{}.{}.self_attention.to_query.weight'.format(kp, stem, i) in state_dict:
+        while (
+            "{}{}.{}.videoT.self_attention.to_query.weight".format(kp, stem, i)
+            in state_dict
+            or "{}{}.{}.self_attention.to_query.weight".format(kp, stem, i)
+            in state_dict
+        ):
             i += 1
         return i
 
     def count_text_blocks(stem):
         i = 0
-        while '{}{}.{}.self_attention.to_query.weight'.format(kp, stem, i) in state_dict:
+        while (
+            "{}{}.{}.self_attention.to_query.weight".format(kp, stem, i) in state_dict
+        ):
             i += 1
         return i
 
@@ -156,7 +163,10 @@ def _detect_k6(state_dict, key_prefix):
     in_audio_dim = int(dit_config["in_audio_dim"])
     cfg["out_audio_dim"] = in_audio_dim * cfg["n_grid"]
     audio_output_key = f"{kp}audio_outLayer.out_layer.weight"
-    if audio_output_key in state_dict and state_dict[audio_output_key].shape[0] != cfg["out_audio_dim"]:
+    if (
+        audio_output_key in state_dict
+        and state_dict[audio_output_key].shape[0] != cfg["out_audio_dim"]
+    ):
         raise ValueError(
             "Kandinsky 6 audio output head does not match the released "
             f"architecture: expected {cfg['out_audio_dim']} channels, got "
@@ -168,18 +178,26 @@ def _detect_k6(state_dict, key_prefix):
     cfg["time_dim_a"] = get_tensor("audio_time_embeddings.out_layer.weight").shape[0]
     cfg["in_text_dim"] = int(dit_config["in_text_dim"])
     cfg["in_text_dim2"] = int(dit_config["in_text_dim2"])
-    cfg["ff_dim"] = get_tensor("visual_blocks.0.videoT.feed_forward.in_layer.weight").shape[0]
-    cfg["ff_dim_a"] = get_tensor("visual_blocks.0.audioT.feed_forward.in_layer.weight").shape[0]
+    cfg["ff_dim"] = get_tensor(
+        "visual_blocks.0.videoT.feed_forward.in_layer.weight"
+    ).shape[0]
+    cfg["ff_dim_a"] = get_tensor(
+        "visual_blocks.0.audioT.feed_forward.in_layer.weight"
+    ).shape[0]
 
-    video_head_dim = get_tensor("visual_blocks.0.videoT.self_attention.query_norm.weight").shape[0]
+    video_head_dim = get_tensor(
+        "visual_blocks.0.videoT.self_attention.query_norm.weight"
+    ).shape[0]
     cfg["axes_dims"] = tuple(int(value) for value in dit_config["axes_dims"])
-    cfg["head_dim_a"] = get_tensor("visual_blocks.0.audioT.self_attention.query_norm.weight").shape[0]
+    cfg["head_dim_a"] = get_tensor(
+        "visual_blocks.0.audioT.self_attention.query_norm.weight"
+    ).shape[0]
     cfg["num_visual_blocks"] = count_blocks("visual_blocks")
     cfg["num_text_blocks"] = count_text_blocks("video_text_transformer_blocks")
     audio_text_blocks = count_text_blocks("audio_text_transformer_blocks")
 
     token_type_key = "visual_token_type_embeddings.weight"
-    if '{}{}'.format(kp, token_type_key) in state_dict:
+    if "{}{}".format(kp, token_type_key) in state_dict:
         cfg["visual_token_type_num_embeddings"] = get_tensor(token_type_key).shape[0]
     else:
         cfg["visual_token_type_num_embeddings"] = 0
@@ -238,7 +256,9 @@ def _detect_k6(state_dict, key_prefix):
         if cfg["cross_gates"]
         else 3 * cfg["model_dim"]
     )
-    actual_va_modulation = get_tensor("visual_blocks.0.va_modulation.out_layer.weight").shape[0]
+    actual_va_modulation = get_tensor(
+        "visual_blocks.0.va_modulation.out_layer.weight"
+    ).shape[0]
     if actual_va_modulation != expected_va_modulation:
         mismatches.append(
             f"va_modulation: checkpoint={actual_va_modulation!r}, "
@@ -256,7 +276,9 @@ def _detect_k6(state_dict, key_prefix):
 
 def detect_kandinsky6(state_dict, key_prefix):
     normalized_keys = {
-        _native_key(key[len(key_prefix):]) for key in state_dict if key.startswith(key_prefix)
+        _native_key(key[len(key_prefix) :])
+        for key in state_dict
+        if key.startswith(key_prefix)
     }
     if not all(name in normalized_keys for name in _K6_REQUIRED_KEYS):
         return None

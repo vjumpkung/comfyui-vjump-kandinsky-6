@@ -33,13 +33,20 @@ class VideoVAE:
 class TestKandinsky6(unittest.TestCase):
     def test_repackaged_audio_vae(self):
         audio = extension.audio_vae
-        with torch.device("meta"), patch.object(comfy.memory_management, "aimdo_enabled", False):
-            sd = audio.Kandinsky6AudioVAE(audio._BIGVGAN_44K, with_encoder=True).state_dict()
+        with (
+            torch.device("meta"),
+            patch.object(comfy.memory_management, "aimdo_enabled", False),
+        ):
+            sd = audio.Kandinsky6AudioVAE(
+                audio._BIGVGAN_44K, with_encoder=True
+            ).state_dict()
             vae = audio.load_audio_vae(sd, {"format": "pt"}, scaling_factor=0.417)
             self.assertTrue(vae.with_encoder)
             self.assertEqual(vae.upscale_ratio, 1024)
             self.assertEqual(vae.first_stage_model.scaling_factor, 0.417)
-            self.assertEqual(vae.first_stage_model.vocoder.conv_post.weight.shape, (1, 24, 7))
+            self.assertEqual(
+                vae.first_stage_model.vocoder.conv_post.weight.shape, (1, 24, 7)
+            )
             del sd["mel_converter.mel_basis"]
             with self.assertRaisesRegex(ValueError, "Kandinsky 6 audio VAE"):
                 audio.load_audio_vae(sd, None)
@@ -57,7 +64,9 @@ class TestKandinsky6(unittest.TestCase):
         for scales in (["weight_scale"], ["weight_s_rel", "weight_s_channel"]):
             sd = {source + k: object() for k in ["weight", "comfy_quant", *scales]}
             native = extension.detection.to_native_state_dict(sd)
-            self.assertEqual(native, {k.replace(source, target): v for k, v in sd.items()})
+            self.assertEqual(
+                native, {k.replace(source, target): v for k, v in sd.items()}
+            )
 
     def test_registration(self):
         pack = asyncio.run(extension.comfy_entrypoint())
@@ -103,7 +112,9 @@ class TestKandinsky6(unittest.TestCase):
         self.assertNotIn("noise_mask", latent)
         last, _, latent = self.frames(None, self.end)
         self.assertNotIn("k6_reference", last[0][1])
-        self.assertEqual(latent["noise_mask"].unbind()[0][0].flatten().tolist(), [1, 1, 0])
+        self.assertEqual(
+            latent["noise_mask"].unbind()[0][0].flatten().tolist(), [1, 1, 0]
+        )
 
     def test_audio_padding_preserves_frame_masks(self):
         _, _, pinned = self.frames(self.start, self.end, pin=True)
@@ -120,10 +131,21 @@ class TestKandinsky6(unittest.TestCase):
         # Capture the actual rotary matrices used by the first AV block.
         with patch.object(comfy.memory_management, "aimdo_enabled", False):
             model = extension.model.Kandinsky6NativeAVDiT(
-                model_dim=32, model_dim_a=32, time_dim=32, time_dim_a=32,
-                ff_dim=64, ff_dim_a=64, in_text_dim=32, in_text_dim2=32,
-                axes_dims=(8, 4, 4), head_dim_a=16, num_text_blocks=1, num_visual_blocks=1,
-                dtype=torch.float32, device="cpu", operations=comfy.ops.disable_weight_init,
+                model_dim=32,
+                model_dim_a=32,
+                time_dim=32,
+                time_dim_a=32,
+                ff_dim=64,
+                ff_dim_a=64,
+                in_text_dim=32,
+                in_text_dim2=32,
+                axes_dims=(8, 4, 4),
+                head_dim_a=16,
+                num_text_blocks=1,
+                num_visual_blocks=1,
+                dtype=torch.float32,
+                device="cpu",
+                operations=comfy.ops.disable_weight_init,
             )
         for param in model.parameters():
             torch.nn.init.normal_(param, std=0.02)
@@ -135,8 +157,13 @@ class TestKandinsky6(unittest.TestCase):
             seen["rope"] = args[6]
 
         model.visual_blocks[0].register_forward_pre_hook(capture)
-        v, a = model([video, audio], torch.ones(2), context=torch.randn(2, 5, 32),
-                     y=torch.randn(2, 32), k6_reference=positive[0][1]["k6_reference"])
+        v, a = model(
+            [video, audio],
+            torch.ones(2),
+            context=torch.randn(2, 5, 32),
+            y=torch.randn(2, 32),
+            k6_reference=positive[0][1]["k6_reference"],
+        )
         self.assertEqual(v.shape, video.shape)
         self.assertEqual(a.shape, audio.shape)
         self.assertTrue(v.isfinite().all() and a.isfinite().all())

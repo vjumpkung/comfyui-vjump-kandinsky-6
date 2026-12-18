@@ -1,4 +1,5 @@
 """Kandinsky 6 nodes for ComfyUI."""
+
 import math
 
 import torch
@@ -11,12 +12,11 @@ import comfy.utils
 import node_helpers
 from comfy_api.latest import io
 
+from . import piflow
 from .core_contract import (
     GENERATION_DEFAULTS,
     LATENT_DEFAULTS,
 )
-from . import piflow
-
 
 _VIDEO_CHANNELS = int(LATENT_DEFAULTS["video_channels"])
 _VIDEO_SPATIAL_FACTOR = int(LATENT_DEFAULTS["video_spatial_compression_factor"])
@@ -114,7 +114,9 @@ def _pin_video_frames(joint_latent, frames, latent_idx):
 
     mask = joint_latent.get("noise_mask")
     if mask is None:
-        video_mask = torch.ones(video.shape[0], 1, video.shape[2], 1, 1, device=video.device)
+        video_mask = torch.ones(
+            video.shape[0], 1, video.shape[2], 1, 1, device=video.device
+        )
         audio_mask = torch.ones(audio.shape[0], audio.shape[1], 1, device=audio.device)
     elif getattr(mask, "is_nested", False):
         video_mask, audio_mask = list(mask.unbind())
@@ -128,8 +130,8 @@ def _pin_video_frames(joint_latent, frames, latent_idx):
         audio_mask = torch.ones(audio.shape[0], audio.shape[1], 1, device=audio.device)
 
     video = video.clone()
-    video[:, :, latent_idx:latent_idx + count] = frames
-    video_mask[:, :, latent_idx:latent_idx + count] = 0.0
+    video[:, :, latent_idx : latent_idx + count] = frames
+    video_mask[:, :, latent_idx : latent_idx + count] = 0.0
 
     out = dict(joint_latent)
     out["samples"] = comfy.nested_tensor.NestedTensor((video, audio))
@@ -146,10 +148,28 @@ class VJumpKungKandinsky6EmptyLatent(io.ComfyNode):
             category="VJUMPKUNG/Kandinsky 6",
             description="Empty joint video+audio latent for Kandinsky 6; the two streams are sized to stay in sync.",
             inputs=[
-                io.Int.Input("width", default=int(GENERATION_DEFAULTS["width"]), min=256, max=2048, step=8),
-                io.Int.Input("height", default=int(GENERATION_DEFAULTS["height"]), min=256, max=2048, step=8),
-                io.Int.Input("length", default=int(GENERATION_DEFAULTS["sample_frames"]), min=1, max=1001, step=_VIDEO_TEMPORAL_FACTOR,
-                             tooltip="Pixel frames. Counts not of the form 4*n+1 are rounded to the nearest lower count."),
+                io.Int.Input(
+                    "width",
+                    default=int(GENERATION_DEFAULTS["width"]),
+                    min=256,
+                    max=2048,
+                    step=8,
+                ),
+                io.Int.Input(
+                    "height",
+                    default=int(GENERATION_DEFAULTS["height"]),
+                    min=256,
+                    max=2048,
+                    step=8,
+                ),
+                io.Int.Input(
+                    "length",
+                    default=int(GENERATION_DEFAULTS["sample_frames"]),
+                    min=1,
+                    max=1001,
+                    step=_VIDEO_TEMPORAL_FACTOR,
+                    tooltip="Pixel frames. Counts not of the form 4*n+1 are rounded to the nearest lower count.",
+                ),
                 io.Int.Input("batch_size", default=1, min=1, max=4096),
             ],
             outputs=[
@@ -208,8 +228,12 @@ class VJumpKungKandinsky6ImageToVideoAudio(io.ComfyNode):
                 io.Image.Input("start_image", optional=True),
                 io.Image.Input("end_image", optional=True),
                 io.Vae.Input("vae", optional=True),
-                io.Boolean.Input("pin_frames", default=False, optional=True,
-                                 tooltip="Also lock the supplied latent frames with a noise mask. Leave off for Kandinsky reference conditioning."),
+                io.Boolean.Input(
+                    "pin_frames",
+                    default=False,
+                    optional=True,
+                    tooltip="Also lock the supplied latent frames with a noise mask. Leave off for Kandinsky reference conditioning.",
+                ),
             ],
             outputs=[
                 io.Conditioning.Output(display_name="positive"),
@@ -219,11 +243,22 @@ class VJumpKungKandinsky6ImageToVideoAudio(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, positive, negative, empty_latent=None, start_image=None, end_image=None, vae=None, pin_frames=False) -> io.NodeOutput:
+    def execute(
+        cls,
+        positive,
+        negative,
+        empty_latent=None,
+        start_image=None,
+        end_image=None,
+        vae=None,
+        pin_frames=False,
+    ) -> io.NodeOutput:
         if empty_latent is None:
             anchor = start_image if start_image is not None else end_image
             if anchor is None:
-                raise ValueError("Connect an empty latent or a frame image to size the generation.")
+                raise ValueError(
+                    "Connect an empty latent or a frame image to size the generation."
+                )
             width = (anchor.shape[2] // _VIDEO_SPATIAL_FACTOR) * _VIDEO_SPATIAL_FACTOR
             height = (anchor.shape[1] // _VIDEO_SPATIAL_FACTOR) * _VIDEO_SPATIAL_FACTOR
             if width < _VIDEO_SPATIAL_FACTOR or height < _VIDEO_SPATIAL_FACTOR:
@@ -262,7 +297,9 @@ class VJumpKungKandinsky6ImageToVideoAudio(io.ComfyNode):
                 empty_latent = _pin_video_frames(empty_latent, end, video.shape[2] - 1)
 
         if references:
-            reference = torch.cat(references, dim=2) if len(references) > 1 else references[0]
+            reference = (
+                torch.cat(references, dim=2) if len(references) > 1 else references[0]
+            )
             values = {"k6_reference": reference.to(video)}
             positive = node_helpers.conditioning_set_values(positive, values)
             negative = node_helpers.conditioning_set_values(negative, values)
@@ -289,11 +326,18 @@ class VJumpKungKandinsky6AddGuide(io.ComfyNode):
             inputs=[
                 io.Latent.Input("latent"),
                 io.Vae.Input("vae"),
-                io.Image.Input("image",
-                               tooltip="Image, or a clip batched as frames. Clip guides are cropped to the model's 4*n+1 frame grid and start at the nearest lower multiple of 4."),
-                io.Int.Input("frame_idx", default=0, min=-9999, max=9999,
-                             tooltip="Pixel frame to anchor the guide at. Negative values are counted from the end of the video. "
-                                     "The anchored frame decodes at the start of the 4-frame group containing the requested index."),
+                io.Image.Input(
+                    "image",
+                    tooltip="Image, or a clip batched as frames. Clip guides are cropped to the model's 4*n+1 frame grid and start at the nearest lower multiple of 4.",
+                ),
+                io.Int.Input(
+                    "frame_idx",
+                    default=0,
+                    min=-9999,
+                    max=9999,
+                    tooltip="Pixel frame to anchor the guide at. Negative values are counted from the end of the video. "
+                    "The anchored frame decodes at the start of the 4-frame group containing the requested index.",
+                ),
             ],
             outputs=[
                 io.Latent.Output(display_name="latent"),
@@ -312,8 +356,12 @@ class VJumpKungKandinsky6AddGuide(io.ComfyNode):
             image = image[:frames]
 
         down = vae.spacial_compression_encode()
-        guide = _encode_frames(vae, image, int(video.shape[4] * down), int(video.shape[3] * down))
-        return io.NodeOutput(_pin_video_frames(latent, guide, resolved // _VIDEO_TEMPORAL_FACTOR))
+        guide = _encode_frames(
+            vae, image, int(video.shape[4] * down), int(video.shape[3] * down)
+        )
+        return io.NodeOutput(
+            _pin_video_frames(latent, guide, resolved // _VIDEO_TEMPORAL_FACTOR)
+        )
 
 
 class VJumpKungKandinsky6AddLatentGuide(io.ComfyNode):
@@ -332,10 +380,21 @@ class VJumpKungKandinsky6AddLatentGuide(io.ComfyNode):
             category="VJUMPKUNG/Kandinsky 6",
             description="Pin an already-encoded video latent at any latent frame of a Kandinsky 6 joint latent, kept clean by the noise mask. Same effect as Kandinsky 6 Add Guide without the VAE decode/encode round trip.",
             inputs=[
-                io.Latent.Input("latent", tooltip="Target Kandinsky 6 joint latent the guide is pinned onto."),
-                io.Latent.Input("guide", tooltip="Guide latent: a video latent, or a joint AV latent whose video stream is pinned. Its spatial size must match the target's."),
-                io.Int.Input("latent_idx", default=0, min=-9999, max=9999,
-                             tooltip="Latent frame to pin the guide at. Negative values are counted from the end of the latent."),
+                io.Latent.Input(
+                    "latent",
+                    tooltip="Target Kandinsky 6 joint latent the guide is pinned onto.",
+                ),
+                io.Latent.Input(
+                    "guide",
+                    tooltip="Guide latent: a video latent, or a joint AV latent whose video stream is pinned. Its spatial size must match the target's.",
+                ),
+                io.Int.Input(
+                    "latent_idx",
+                    default=0,
+                    min=-9999,
+                    max=9999,
+                    tooltip="Latent frame to pin the guide at. Negative values are counted from the end of the latent.",
+                ),
             ],
             outputs=[
                 io.Latent.Output(display_name="latent"),
@@ -375,15 +434,23 @@ class VJumpKungKandinsky6SetAudio(io.ComfyNode):
     def execute(cls, joint_latent, audio_latent):
         video, target = _joint_streams(joint_latent)
         audio = audio_latent["samples"]
-        if audio.ndim != 3 or audio.shape[-1] != _AUDIO_CHANNELS or audio.shape[0] != target.shape[0]:
-            raise ValueError("Expected K6 audio [batch, time, 40] with the same batch size as the video.")
+        if (
+            audio.ndim != 3
+            or audio.shape[-1] != _AUDIO_CHANNELS
+            or audio.shape[0] != target.shape[0]
+        ):
+            raise ValueError(
+                "Expected K6 audio [batch, time, 40] with the same batch size as the video."
+            )
 
         mask = audio_latent.get("noise_mask")
         if mask is None:
             mask = audio.new_zeros((*audio.shape[:2], 1))
         elif mask.ndim == 4:
             # Set Latent Noise Mask supplies a 2D image with time along its width.
-            mask = torch.nn.functional.interpolate(mask.mean(dim=2), size=audio.shape[1], mode="linear").transpose(1, 2)
+            mask = torch.nn.functional.interpolate(
+                mask.mean(dim=2), size=audio.shape[1], mode="linear"
+            ).transpose(1, 2)
         else:
             mask = comfy.utils.reshape_mask(mask, audio.shape)
 
@@ -419,8 +486,19 @@ class PiFlowGuider(comfy.samplers.CFGGuider):
     def set_conds(self, positive):
         self.inner_set_conds({"positive": positive})
 
-    def inner_sample(self, noise, latent_image, device, sampler, sigmas,
-                      denoise_mask, callback, disable_pbar, seed, latent_shapes=None):
+    def inner_sample(
+        self,
+        noise,
+        latent_image,
+        device,
+        sampler,
+        sigmas,
+        denoise_mask,
+        callback,
+        disable_pbar,
+        seed,
+        latent_shapes=None,
+    ):
         self.inner_model.latent_shapes = latent_shapes
 
         video_mask = None
@@ -470,6 +548,7 @@ class PiFlowGuider(comfy.samplers.CFGGuider):
         # PiFlow drives its own loop, so it owns the CLI progress bar the way the
         # k_diffusion samplers do; the preview callback only feeds the UI.
         with tqdm(total=steps, disable=disable_pbar) as pbar:
+
             def segment_callback(step, x0_streams, x_streams, total):
                 pbar.update(1)
                 if callback is None:

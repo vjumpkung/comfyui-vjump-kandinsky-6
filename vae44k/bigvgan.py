@@ -12,14 +12,17 @@ class AMPBlock(nn.Module):
     def __init__(self, channels, kernel, dilations, activation, resblock):
         super().__init__()
         convs = nn.ModuleList(
-            ops.Conv1d(channels, channels, kernel, dilation=d, padding=(kernel - 1) * d // 2)
+            ops.Conv1d(
+                channels, channels, kernel, dilation=d, padding=(kernel - 1) * d // 2
+            )
             for d in dilations
         )
         self.paired = resblock == "1"
         if self.paired:
             self.convs1 = convs
             self.convs2 = nn.ModuleList(
-                ops.Conv1d(channels, channels, kernel, padding=kernel // 2) for _ in dilations
+                ops.Conv1d(channels, channels, kernel, padding=kernel // 2)
+                for _ in dilations
             )
         elif resblock == "2":
             self.convs = convs
@@ -47,23 +50,45 @@ class BigVGAN(nn.Module):
         snake = {"snake": Snake, "snakebeta": SnakeBeta}[config["activation"]]
 
         def activation(channels):
-            return Activation1d(snake(channels, alpha_logscale=config["snake_logscale"]))
+            return Activation1d(
+                snake(channels, alpha_logscale=config["snake_logscale"])
+            )
 
         channels = config["upsample_initial_channel"]
         self.conv_pre = ops.Conv1d(config["num_mels"], channels, 7, padding=3)
         self.ups = nn.ModuleList()
         self.resblocks = nn.ModuleList()
         self.num_kernels = len(config["resblock_kernel_sizes"])
-        for rate, kernel in zip(config["upsample_rates"], config["upsample_kernel_sizes"], strict=True):
-            self.ups.append(nn.ModuleList([
-                ops.ConvTranspose1d(channels, channels // 2, kernel, rate, padding=(kernel - rate) // 2)
-            ]))
+        for rate, kernel in zip(
+            config["upsample_rates"], config["upsample_kernel_sizes"], strict=True
+        ):
+            self.ups.append(
+                nn.ModuleList(
+                    [
+                        ops.ConvTranspose1d(
+                            channels,
+                            channels // 2,
+                            kernel,
+                            rate,
+                            padding=(kernel - rate) // 2,
+                        )
+                    ]
+                )
+            )
             channels //= 2
-            for size, dilations in zip(config["resblock_kernel_sizes"], config["resblock_dilation_sizes"], strict=True):
-                self.resblocks.append(AMPBlock(channels, size, dilations, activation, config["resblock"]))
+            for size, dilations in zip(
+                config["resblock_kernel_sizes"],
+                config["resblock_dilation_sizes"],
+                strict=True,
+            ):
+                self.resblocks.append(
+                    AMPBlock(channels, size, dilations, activation, config["resblock"])
+                )
 
         self.activation_post = activation(channels)
-        self.conv_post = ops.Conv1d(channels, 1, 7, padding=3, bias=config.get("use_bias_at_final", True))
+        self.conv_post = ops.Conv1d(
+            channels, 1, 7, padding=3, bias=config.get("use_bias_at_final", True)
+        )
         self.use_tanh_at_final = config.get("use_tanh_at_final", True)
 
     def forward(self, x):

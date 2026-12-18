@@ -15,7 +15,12 @@ from comfy.text_encoders import kandinsky5
 from comfy_api.latest import io
 
 from .audio_vae import load_audio_vae
-from .core_contract import AUDIO_DEFAULTS, PROMPT_TEMPLATE, PROMPT_TOKENIZER_MAX_LENGTH, SCHEDULER_DEFAULTS
+from .core_contract import (
+    AUDIO_DEFAULTS,
+    PROMPT_TEMPLATE,
+    PROMPT_TOKENIZER_MAX_LENGTH,
+    SCHEDULER_DEFAULTS,
+)
 from .detection import detect_kandinsky6, to_native_state_dict
 from .model import Kandinsky6NativeAVDiT
 
@@ -23,7 +28,11 @@ from .model import Kandinsky6NativeAVDiT
 class Kandinsky6Model(comfy.model_base.Kandinsky5):
     def __init__(self, model_config, device=None):
         comfy.model_base.BaseModel.__init__(
-            self, model_config, comfy.model_base.ModelType.FLOW, device=device, unet_model=Kandinsky6NativeAVDiT
+            self,
+            model_config,
+            comfy.model_base.ModelType.FLOW,
+            device=device,
+            unet_model=Kandinsky6NativeAVDiT,
         )
 
     def concat_cond(self, **kwargs):
@@ -34,7 +43,9 @@ class Kandinsky6Model(comfy.model_base.Kandinsky5):
         if kwargs.get("latent_shapes") is not None:
             out["latent_shapes"] = comfy.conds.CONDConstant(kwargs["latent_shapes"])
         if kwargs.get("k6_reference") is not None:
-            out["k6_reference"] = comfy.conds.CONDRegular(self.latent_format.process_in(kwargs["k6_reference"]))
+            out["k6_reference"] = comfy.conds.CONDRegular(
+                self.latent_format.process_in(kwargs["k6_reference"])
+            )
         return out
 
     def _process_video_stream(self, latent, process):
@@ -66,7 +77,9 @@ class Kandinsky6Config(comfy.supported_models.Kandinsky5):
 
 
 def load_model(path, disable_dynamic=False):
-    sd, metadata = comfy.utils.load_torch_file(path, safe_load=True, return_metadata=True)
+    sd, metadata = comfy.utils.load_torch_file(
+        path, safe_load=True, return_metadata=True
+    )
     sd, metadata = comfy.utils.convert_old_quants(sd, "", metadata=metadata)
     prefix = comfy.model_detection.unet_prefix_from_state_dict(sd)
     prefixed = comfy.utils.state_dict_prefix_replace(sd, {prefix: ""}, filter_keys=True)
@@ -81,13 +94,27 @@ def load_model(path, disable_dynamic=False):
     device = mm.get_torch_device()
     offload = mm.unet_offload_device()
     supported = config.supported_inference_dtypes
-    dtype = mm.unet_dtype(model_params=comfy.utils.calculate_parameters(sd), supported_dtypes=supported,
-                          weight_dtype=None if config.quant_config else comfy.utils.weight_dtype(sd))
-    cast = mm.unet_manual_cast(None if config.quant_config else dtype, device, supported)
+    dtype = mm.unet_dtype(
+        model_params=comfy.utils.calculate_parameters(sd),
+        supported_dtypes=supported,
+        weight_dtype=None if config.quant_config else comfy.utils.weight_dtype(sd),
+    )
+    cast = mm.unet_manual_cast(
+        None if config.quant_config else dtype, device, supported
+    )
     config.set_inference_dtype(dtype, cast, device=device)
     model = config.get_model(sd)
-    patcher_cls = comfy.model_patcher.ModelPatcher if disable_dynamic else comfy.model_patcher.CoreModelPatcher
-    patcher = patcher_cls(model, load_device=device, offload_device=offload, fast_disk=comfy.storage.state_dict_fast_disk(sd))
+    patcher_cls = (
+        comfy.model_patcher.ModelPatcher
+        if disable_dynamic
+        else comfy.model_patcher.CoreModelPatcher
+    )
+    patcher = patcher_cls(
+        model,
+        load_device=device,
+        offload_device=offload,
+        fast_disk=comfy.storage.state_dict_fast_disk(sd),
+    )
     if not mm.is_device_cpu(offload):
         model.to(offload)
     model.load_model_weights(sd, assign=patcher.is_dynamic())
@@ -97,12 +124,16 @@ def load_model(path, disable_dynamic=False):
 
 class Kandinsky6Tokenizer(kandinsky5.Kandinsky5Tokenizer):
     def __init__(self, embedding_directory=None, tokenizer_data=None):
-        super().__init__(embedding_directory=embedding_directory, tokenizer_data=tokenizer_data or {})
+        super().__init__(
+            embedding_directory=embedding_directory, tokenizer_data=tokenizer_data or {}
+        )
         self.llama_template = PROMPT_TEMPLATE
 
     def tokenize_with_weights(self, text, return_word_ids=False, **kwargs):
         tokens = super().tokenize_with_weights(text, return_word_ids, **kwargs)
-        tokens["qwen25_7b"] = [row[:PROMPT_TOKENIZER_MAX_LENGTH] for row in tokens["qwen25_7b"]]
+        tokens["qwen25_7b"] = [
+            row[:PROMPT_TOKENIZER_MAX_LENGTH] for row in tokens["qwen25_7b"]
+        ]
         return tokens
 
 
@@ -113,7 +144,12 @@ class VJumpKungKandinsky6ModelLoader(io.ComfyNode):
             node_id="VJumpKungKandinsky6ModelLoader",
             display_name="VJUMPKUNG Kandinsky 6 Load Diffusion Model",
             category="VJUMPKUNG/Kandinsky 6",
-            inputs=[io.Combo.Input("model_name", options=folder_paths.get_filename_list("diffusion_models"))],
+            inputs=[
+                io.Combo.Input(
+                    "model_name",
+                    options=folder_paths.get_filename_list("diffusion_models"),
+                )
+            ],
             outputs=[io.Model.Output()],
         )
 
@@ -141,14 +177,24 @@ class VJumpKungKandinsky6DualCLIPLoader(io.ComfyNode):
 
     @classmethod
     def execute(cls, qwen, clip_l, device="default"):
-        paths = [folder_paths.get_full_path_or_raise("text_encoders", name) for name in (qwen, clip_l)]
+        paths = [
+            folder_paths.get_full_path_or_raise("text_encoders", name)
+            for name in (qwen, clip_l)
+        ]
         embeddings = folder_paths.get_folder_paths("embeddings")
         options = {}
         if device == "cpu":
-            options = {"load_device": torch.device("cpu"), "offload_device": torch.device("cpu")}
+            options = {
+                "load_device": torch.device("cpu"),
+                "offload_device": torch.device("cpu"),
+            }
         # K6 uses the same Qwen hidden layer and unprojected CLIP-L pool as K5.
-        clip = comfy.sd.load_clip(paths, embedding_directory=embeddings, clip_type=comfy.sd.CLIPType.KANDINSKY5,
-                                  model_options=options)
+        clip = comfy.sd.load_clip(
+            paths,
+            embedding_directory=embeddings,
+            clip_type=comfy.sd.CLIPType.KANDINSKY5,
+            model_options=options,
+        )
         clip.tokenizer = Kandinsky6Tokenizer(embedding_directory=embeddings)
         return io.NodeOutput(clip)
 
@@ -161,10 +207,19 @@ class VJumpKungKandinsky6AudioVAELoader(io.ComfyNode):
             display_name="VJUMPKUNG Kandinsky 6 Load Audio VAE",
             category="VJUMPKUNG/Kandinsky 6",
             inputs=[
-                io.Combo.Input("vae_name", options=folder_paths.get_filename_list("vae")),
-                io.Float.Input("scaling_factor", default=AUDIO_DEFAULTS["scaling_factor"], min=0.0001, max=10.0,
-                               step=0.0001, round=0.0001, optional=True,
-                               tooltip="Use 0.417 for PiFlow distilled models and 0.5302 for standard models."),
+                io.Combo.Input(
+                    "vae_name", options=folder_paths.get_filename_list("vae")
+                ),
+                io.Float.Input(
+                    "scaling_factor",
+                    default=AUDIO_DEFAULTS["scaling_factor"],
+                    min=0.0001,
+                    max=10.0,
+                    step=0.0001,
+                    round=0.0001,
+                    optional=True,
+                    tooltip="Use 0.417 for PiFlow distilled models and 0.5302 for standard models.",
+                ),
             ],
             outputs=[io.Vae.Output()],
         )
@@ -172,5 +227,7 @@ class VJumpKungKandinsky6AudioVAELoader(io.ComfyNode):
     @classmethod
     def execute(cls, vae_name, scaling_factor=AUDIO_DEFAULTS["scaling_factor"]):
         path = folder_paths.get_full_path_or_raise("vae", vae_name)
-        sd, metadata = comfy.utils.load_torch_file(path, safe_load=True, return_metadata=True)
+        sd, metadata = comfy.utils.load_torch_file(
+            path, safe_load=True, return_metadata=True
+        )
         return io.NodeOutput(load_audio_vae(sd, metadata, scaling_factor))

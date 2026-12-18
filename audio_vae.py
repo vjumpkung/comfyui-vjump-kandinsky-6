@@ -1,4 +1,5 @@
 """Kandinsky 6 audio VAE adapted from ComfyUI PR #16825."""
+
 import copy
 import json
 import math
@@ -16,7 +17,6 @@ from comfy.ldm.mmaudio.vae.vae import VAE_44k
 
 from .core_contract import AUDIO_DEFAULTS, LATENT_DEFAULTS
 from .vae44k.bigvgan import BigVGAN
-
 
 # The original K6 audio VAE mirrored by WAS omits the BigVGAN v2 44 kHz config.
 _BIGVGAN_44K = {
@@ -37,14 +37,25 @@ _BIGVGAN_44K = {
 class Kandinsky6AudioVAE(nn.Module):
     comfy_decode_estimate_is_reliable = True
 
-    def __init__(self, bigvgan_config, with_encoder=False, scaling_factor=AUDIO_DEFAULTS["scaling_factor"]):
+    def __init__(
+        self,
+        bigvgan_config,
+        with_encoder=False,
+        scaling_factor=AUDIO_DEFAULTS["scaling_factor"],
+    ):
         super().__init__()
         self.scaling_factor = scaling_factor
         self.vae = VAE_44k()
         if with_encoder:
             self.mel_converter = MelConverter(
-                sampling_rate=44100, n_fft=2048, num_mels=128, hop_size=512, win_size=2048,
-                fmin=0, fmax=22050, norm_fn=torch.log,
+                sampling_rate=44100,
+                n_fft=2048,
+                num_mels=128,
+                hop_size=512,
+                win_size=2048,
+                fmin=0,
+                fmax=22050,
+                norm_fn=torch.log,
             )
         else:
             del self.vae.encoder
@@ -62,8 +73,12 @@ class Kandinsky6AudioVAE(nn.Module):
 class _AudioVAE(comfy.sd.VAE):
     def __init__(self, sd, config, scaling_factor):
         super().__init__(no_init=True)
-        self.with_encoder = "vae.encoder.conv_in.weight" in sd and "mel_converter.mel_basis" in sd
-        self.first_stage_model = Kandinsky6AudioVAE(config, self.with_encoder, scaling_factor).eval()
+        self.with_encoder = (
+            "vae.encoder.conv_in.weight" in sd and "mel_converter.mel_basis" in sd
+        )
+        self.first_stage_model = Kandinsky6AudioVAE(
+            config, self.with_encoder, scaling_factor
+        ).eval()
         self.first_stage_model.load_state_dict(sd)
         self.device = mm.vae_device()
         self.output_device = mm.intermediate_device()
@@ -72,7 +87,9 @@ class _AudioVAE(comfy.sd.VAE):
         self.disable_offload = True
         mm.archive_model_dtypes(self.first_stage_model)
         self.patcher = comfy.model_patcher.ModelPatcher(
-            self.first_stage_model, load_device=self.device, offload_device=mm.vae_offload_device(),
+            self.first_stage_model,
+            load_device=self.device,
+            offload_device=mm.vae_offload_device(),
             fast_disk=comfy.storage.state_dict_fast_disk(sd),
         )
         self.first_stage_model.current_patcher = self.patcher
@@ -98,12 +115,16 @@ class _AudioVAE(comfy.sd.VAE):
     def vae_encode_crop_pixels(self, pixels):
         # Keep stereo channels until the mel converter's mono mixdown.
         if pixels.shape[1] < self.downscale_ratio:
-            return torch.nn.functional.pad(pixels, (0, 0, 0, self.downscale_ratio - pixels.shape[1]))
+            return torch.nn.functional.pad(
+                pixels, (0, 0, 0, self.downscale_ratio - pixels.shape[1])
+            )
         return pixels
 
     def memory_used_encode(self, shape, dtype):
         if not self.with_encoder:
-            raise RuntimeError("This Kandinsky 6 audio VAE cannot encode audio. Load the version with an encoder.")
+            raise RuntimeError(
+                "This Kandinsky 6 audio VAE cannot encode audio. Load the version with an encoder."
+            )
         return shape[0] * 135_000_000 * mm.dtype_size(dtype)
 
     def memory_used_decode(self, shape, dtype):
@@ -114,27 +135,54 @@ class _AudioVAE(comfy.sd.VAE):
         return (1, min(shape[1], tile_x or 256, 256), shape[2])
 
     # Comfy's 1D routes pop tile_y even when the caller omitted it.
-    def decode_tiled(self, samples, tile_x=None, tile_y=None, overlap=None, tile_t=None, overlap_t=None):
+    def decode_tiled(
+        self,
+        samples,
+        tile_x=None,
+        tile_y=None,
+        overlap=None,
+        tile_t=None,
+        overlap_t=None,
+    ):
         return super().decode_tiled(samples, tile_x, 1, overlap)
 
-    def encode_tiled(self, pixel_samples, tile_x=None, tile_y=None, overlap=None, tile_t=None, overlap_t=None):
+    def encode_tiled(
+        self,
+        pixel_samples,
+        tile_x=None,
+        tile_y=None,
+        overlap=None,
+        tile_t=None,
+        overlap_t=None,
+    ):
         return super().encode_tiled(pixel_samples, tile_x, 1, overlap)
 
     def decode_tiled_1d(self, samples, tile_x=256, overlap=None):
         # K6 latents are [B,T,40], but Comfy's 1D tiler always slices the final axis.
         tile = min(samples.shape[1], tile_x or 256, 256)
         budget = self.patcher.get_free_memory(self.device)
-        while tile > 2 and self.memory_used_decode((1, tile, self.latent_channels), self.vae_dtype) > budget:
+        while (
+            tile > 2
+            and self.memory_used_decode((1, tile, self.latent_channels), self.vae_dtype)
+            > budget
+        ):
             tile //= 2
         overlap = tile // 4 if overlap is None else min(overlap, tile // 4)
 
         def decode(chunk):
             latent = chunk.transpose(1, 2).to(device=self.device, dtype=self.vae_dtype)
-            return self.first_stage_model.decode(latent).to(dtype=self.vae_output_dtype())
+            return self.first_stage_model.decode(latent).to(
+                dtype=self.vae_output_dtype()
+            )
 
         return comfy.utils.tiled_scale_multidim(
-            samples.transpose(1, 2), decode, tile=(tile,), overlap=overlap,
-            upscale_amount=self.upscale_ratio, out_channels=self.output_channels, output_device=self.output_device,
+            samples.transpose(1, 2),
+            decode,
+            tile=(tile,),
+            overlap=overlap,
+            upscale_amount=self.upscale_ratio,
+            out_channels=self.output_channels,
+            output_device=self.output_device,
         )
 
     def encode_tiled_1d(self, samples, tile_x=256 * 2048, overlap=64 * 2048):
@@ -143,22 +191,33 @@ class _AudioVAE(comfy.sd.VAE):
         overlap = min(overlap // ratio * ratio, tile - ratio)
         # The encoder floors the duration. A final partial tile cannot produce a latent.
         if overlap == 0 and 0 < samples.shape[-1] % tile < ratio:
-            samples = samples[..., :samples.shape[-1] // ratio * ratio]
+            samples = samples[..., : samples.shape[-1] // ratio * ratio]
 
         def encode(chunk):
             waveform = chunk.to(device=self.device, dtype=self.vae_dtype)
-            return self.first_stage_model.encode(waveform).transpose(1, 2).to(dtype=self.vae_output_dtype())
+            return (
+                self.first_stage_model.encode(waveform)
+                .transpose(1, 2)
+                .to(dtype=self.vae_output_dtype())
+            )
 
         return comfy.utils.tiled_scale_multidim(
-            samples, encode, tile=(tile,), overlap=overlap, upscale_amount=lambda length: length // ratio,
-            out_channels=self.latent_channels, output_device=self.output_device,
+            samples,
+            encode,
+            tile=(tile,),
+            overlap=overlap,
+            upscale_amount=lambda length: length // ratio,
+            out_channels=self.latent_channels,
+            output_device=self.output_device,
         ).transpose(1, 2)
 
 
 def load_audio_vae(sd, metadata, scaling_factor=AUDIO_DEFAULTS["scaling_factor"]):
     if metadata and metadata.get("kandinsky6_audio_vae"):
         if "bigvgan_config" not in metadata:
-            raise ValueError("Kandinsky 6 audio VAE metadata is missing bigvgan_config.")
+            raise ValueError(
+                "Kandinsky 6 audio VAE metadata is missing bigvgan_config."
+            )
         config = json.loads(metadata["bigvgan_config"])
     elif (
         "vae.encoder.conv_in.weight" in sd
@@ -172,5 +231,7 @@ def load_audio_vae(sd, metadata, scaling_factor=AUDIO_DEFAULTS["scaling_factor"]
     ):
         config = _BIGVGAN_44K
     else:
-        raise ValueError("Select a Kandinsky 6 audio VAE containing MMAudio and BigVGAN weights.")
+        raise ValueError(
+            "Select a Kandinsky 6 audio VAE containing MMAudio and BigVGAN weights."
+        )
     return _AudioVAE(sd, config, scaling_factor)
