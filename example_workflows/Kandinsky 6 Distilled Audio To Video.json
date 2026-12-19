@@ -1,0 +1,820 @@
+{
+  "id": "3731c7c6-61bd-4cce-9838-4af6c8147176",
+  "revision": 0,
+  "last_node_id": 110,
+  "last_link_id": 19,
+  "nodes": [
+    {
+      "id": 72,
+      "type": "VJumpKungKandinsky6ModelLoader",
+      "pos": [
+        20,
+        30
+      ],
+      "size": [
+        428.7518932813106,
+        65.00987798962774
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6ModelLoader",
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1,
+            2
+          ]
+        }
+      ],
+      "widgets_values": [
+        "kandinsky6_pro_distill_5s_int8_convrot.safetensors"
+      ]
+    },
+    {
+      "id": 75,
+      "type": "VJumpKungKandinsky6DualCLIPLoader",
+      "pos": [
+        20,
+        180
+      ],
+      "size": [
+        424.8462890625,
+        106
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6DualCLIPLoader",
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "widgets_values": [
+        "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+        "clip_l.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 74,
+      "type": "VJumpKungKandinsky6AudioVAELoader",
+      "pos": [
+        20,
+        380
+      ],
+      "size": [
+        424.84628906249975,
+        82
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6AudioVAELoader",
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "widgets_values": [
+        "kandinsky6_audio_vae.safetensors",
+        0.417
+      ]
+    },
+    {
+      "id": 88,
+      "type": "VAELoader",
+      "pos": [
+        20,
+        550
+      ],
+      "size": [
+        424.84628906249975,
+        58
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAELoader",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "widgets_values": [
+        "hunyuan_video_vae_bf16.safetensors"
+      ]
+    },
+    {
+      "id": 77,
+      "type": "CLIPTextEncode",
+      "pos": [
+        530,
+        170
+      ],
+      "size": [
+        400,
+        170
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            4,
+            5
+          ]
+        }
+      ],
+      "widgets_values": [
+        "A person speaks to the camera, matching the rhythm and expression of the voice."
+      ]
+    },
+    {
+      "id": 79,
+      "type": "VJumpKungKandinsky6EmptyLatent",
+      "pos": [
+        530,
+        420
+      ],
+      "size": [
+        400,
+        160
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6EmptyLatent",
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "joint_latent",
+          "type": "LATENT",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "widgets_values": [
+        864,
+        480,
+        121,
+        1
+      ]
+    },
+    {
+      "id": 109,
+      "type": "LoadAudio",
+      "size": [
+        390,
+        300
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "widgets_values": [
+        "speech.wav"
+      ],
+      "pos": [
+        530,
+        650
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadAudio",
+        "cnr_id": "comfy-core"
+      }
+    },
+    {
+      "id": 110,
+      "type": "VJumpKungKandinsky6AudioToVideo",
+      "size": [
+        420,
+        150
+      ],
+      "inputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 4
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 5
+        },
+        {
+          "name": "empty_latent",
+          "type": "LATENT",
+          "link": 6
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 7
+        },
+        {
+          "name": "audio_vae",
+          "type": "VAE",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            9
+          ]
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": []
+        },
+        {
+          "name": "joint_latent",
+          "type": "LATENT",
+          "links": [
+            10
+          ]
+        },
+        {
+          "name": "source_audio",
+          "type": "AUDIO",
+          "links": [
+            18
+          ]
+        }
+      ],
+      "widgets_values": [],
+      "pos": [
+        1030,
+        360
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6AudioToVideo",
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+      }
+    },
+    {
+      "id": 73,
+      "type": "VJumpKungKandinsky6PiFlowGuider",
+      "pos": [
+        1510,
+        140
+      ],
+      "size": [
+        343.1092152138134,
+        58
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6PiFlowGuider",
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+      },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "links": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": 84,
+      "type": "RandomNoise",
+      "pos": [
+        1510,
+        310
+      ],
+      "size": [
+        270,
+        82
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "RandomNoise",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "NOISE",
+          "type": "NOISE",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "widgets_values": [
+        42,
+        "fixed"
+      ]
+    },
+    {
+      "id": 85,
+      "type": "KSamplerSelect",
+      "pos": [
+        1510,
+        480
+      ],
+      "size": [
+        270,
+        58
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "KSamplerSelect",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "widgets_values": [
+        "euler"
+      ]
+    },
+    {
+      "id": 86,
+      "type": "BasicScheduler",
+      "pos": [
+        1510,
+        620
+      ],
+      "size": [
+        271.625,
+        106
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "BasicScheduler",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SIGMAS",
+          "type": "SIGMAS",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "widgets_values": [
+        "simple",
+        10,
+        1
+      ]
+    },
+    {
+      "id": 83,
+      "type": "SamplerCustomAdvanced",
+      "pos": [
+        1970,
+        270
+      ],
+      "size": [
+        212.3638671875,
+        326
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SamplerCustomAdvanced",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [
+        {
+          "name": "noise",
+          "type": "NOISE",
+          "link": 11
+        },
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "link": 12
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 13
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 14
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": [
+            15
+          ]
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": []
+        }
+      ],
+      "widgets_values": []
+    },
+    {
+      "id": 87,
+      "type": "VAEDecode",
+      "pos": [
+        2310,
+        270
+      ],
+      "size": [
+        164.2388671875001,
+        46
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAEDecode",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 15
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "id": 90,
+      "type": "CreateVideo",
+      "pos": [
+        2630,
+        330
+      ],
+      "size": [
+        270,
+        174
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CreateVideo",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 17
+        },
+        {
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 18
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            19
+          ]
+        }
+      ],
+      "widgets_values": [
+        24,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ]
+    },
+    {
+      "id": 91,
+      "type": "SaveVideo",
+      "pos": [
+        2970,
+        130
+      ],
+      "size": [
+        490,
+        490
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SaveVideo",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 19
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "kandinsky6/audio_to_video",
+        "auto",
+        "auto",
+        "auto"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      72,
+      0,
+      73,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      72,
+      0,
+      86,
+      0,
+      "MODEL"
+    ],
+    [
+      3,
+      75,
+      0,
+      77,
+      0,
+      "CLIP"
+    ],
+    [
+      4,
+      77,
+      0,
+      110,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      5,
+      77,
+      0,
+      110,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      6,
+      79,
+      0,
+      110,
+      2,
+      "LATENT"
+    ],
+    [
+      7,
+      109,
+      0,
+      110,
+      3,
+      "AUDIO"
+    ],
+    [
+      8,
+      74,
+      0,
+      110,
+      4,
+      "VAE"
+    ],
+    [
+      9,
+      110,
+      0,
+      73,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      10,
+      110,
+      2,
+      83,
+      4,
+      "LATENT"
+    ],
+    [
+      11,
+      84,
+      0,
+      83,
+      0,
+      "NOISE"
+    ],
+    [
+      12,
+      73,
+      0,
+      83,
+      1,
+      "GUIDER"
+    ],
+    [
+      13,
+      85,
+      0,
+      83,
+      2,
+      "SAMPLER"
+    ],
+    [
+      14,
+      86,
+      0,
+      83,
+      3,
+      "SIGMAS"
+    ],
+    [
+      15,
+      83,
+      0,
+      87,
+      0,
+      "LATENT"
+    ],
+    [
+      16,
+      88,
+      0,
+      87,
+      1,
+      "VAE"
+    ],
+    [
+      17,
+      87,
+      0,
+      90,
+      0,
+      "IMAGE"
+    ],
+    [
+      18,
+      110,
+      3,
+      90,
+      1,
+      "AUDIO"
+    ],
+    [
+      19,
+      90,
+      0,
+      91,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.4,
+      "offset": [
+        60,
+        90
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -1,0 +1,354 @@
+{
+  "id": "1a788af5-2f08-4297-9428-5bec677fd4ec",
+  "revision": 0,
+  "last_node_id": 5,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadVideo",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        400,
+        420
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "file",
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "choose file to upload",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VIDEO",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "example.mp4",
+        "image"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "VJumpKungKandinsky6VideoSRLoader",
+      "pos": [
+        40,
+        540
+      ],
+      "size": [
+        400,
+        190
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "dit",
+          "name": "dit",
+          "type": "COMBO",
+          "widget": {
+            "name": "dit"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "kvae",
+          "name": "kvae",
+          "type": "COMBO",
+          "widget": {
+            "name": "kvae"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upscaler",
+          "name": "upscaler",
+          "type": "COMBO",
+          "widget": {
+            "name": "upscaler"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "models",
+          "name": "models",
+          "type": "VJUMP_K6_VSR",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6VideoSRLoader"
+      },
+      "widgets_values": [
+        "kandinsky-sr/kandinsky6_vsr_2.0_distilled2steps_bf16.safetensors",
+        "kandinsky-sr/kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors",
+        "kandinsky-sr/kandinsky6_sr_latent_upscaler_x2_bf16.safetensors"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "VJumpKungKandinsky6VideoSRSampler",
+      "pos": [
+        500,
+        60
+      ],
+      "size": [
+        320,
+        330
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "models",
+          "name": "models",
+          "type": "VJUMP_K6_VSR",
+          "link": 2
+        },
+        {
+          "localized_name": "video",
+          "name": "video",
+          "shape": 7,
+          "type": "VIDEO",
+          "link": 1
+        },
+        {
+          "name": "scale",
+          "localized_name": "scale",
+          "type": "COMBO",
+          "widget": {
+            "name": "scale"
+          },
+          "link": null
+        },
+        {
+          "name": "seed",
+          "localized_name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "name": "window_frames",
+          "localized_name": "window_frames",
+          "type": "INT",
+          "widget": {
+            "name": "window_frames"
+          },
+          "link": null
+        },
+        {
+          "name": "overlap_frames",
+          "localized_name": "overlap_frames",
+          "type": "INT",
+          "widget": {
+            "name": "overlap_frames"
+          },
+          "link": null
+        },
+        {
+          "name": "tile_overlap",
+          "localized_name": "tile_overlap",
+          "type": "FLOAT",
+          "widget": {
+            "name": "tile_overlap"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VIDEO",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6VideoSRSampler"
+      },
+      "widgets_values": [
+        "2x",
+        42,
+        "fixed",
+        121,
+        9,
+        0.2
+      ]
+    },
+    {
+      "id": 4,
+      "type": "SaveVideo",
+      "pos": [
+        880,
+        60
+      ],
+      "size": [
+        420,
+        420
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "VIDEO",
+          "link": 3
+        },
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "format",
+          "name": "format",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec",
+          "name": "format.codec",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format.codec"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "properties": {},
+      "widgets_values": [
+        "video/kandinsky_vsr",
+        "auto",
+        "auto",
+        "auto"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "MarkdownNote",
+      "pos": [
+        500,
+        540
+      ],
+      "size": [
+        800,
+        270
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "## Kandinsky VideoSR 2.0 · 2×\nSelect a source video and the three [single-file weights](https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI/tree/main). Keep their subfolders under ComfyUI/models.\n\n* **diffusion_models** — VideoSR distilled two-step DiT\n* **vae** — Kandinsky KVAE 3D\n* **latent_upscale_models** — x2 for 2× and 2.25×, x4 for 4×\n\nThe sampler processes 121 frames at a time and cross-fades 9 shared frames. Reduce window_frames for less VRAM. Keep overlap_frames smaller than the window. Tile overlap controls spatial seams. Select a source video with a constant frame rate."
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      1,
+      "VIDEO"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "VJUMP_K6_VSR"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.7,
+      "offset": [
+        10,
+        10
+      ]
+    }
+  },
+  "version": 0.4
+}
