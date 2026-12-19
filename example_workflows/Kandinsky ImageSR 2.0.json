@@ -1,7 +1,7 @@
 {
   "id": "22390d94-ea84-48d9-8811-bd30e8808a1a",
   "revision": 0,
-  "last_node_id": 19,
+  "last_node_id": 20,
   "last_link_id": 24,
   "nodes": [
     {
@@ -243,10 +243,17 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "UNETLoader"
+        "Node name for S&R": "UNETLoader",
+        "models": [
+          {
+            "name": "Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",
+            "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/main/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",
+            "directory": "diffusion_models"
+          }
+        ]
       },
       "widgets_values": [
-        "Kandinsky-ImageSR-2.0.safetensors",
+        "Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",
         "default"
       ],
       "title": "Kandinsky ImageSR 2.0  •  Transformer"
@@ -278,7 +285,14 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "VAELoader"
+        "Node name for S&R": "VAELoader",
+        "models": [
+          {
+            "name": "ae.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+            "directory": "vae"
+          }
+        ]
       },
       "widgets_values": [
         "ae.safetensors"
@@ -797,8 +811,32 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "Kandinsky ImageSR 2.0\n\nChoose the matching transformer and FLUX.1 ae.safetensors, then load an image. Set scale once below. Creativity 4 is the default. Keep the split and merge overlaps equal. The default is 25% of a 1024 px tile."
+        "Kandinsky ImageSR 2.0\n\nDownload the models from the Model links note, then load an image. Set scale once below. Creativity 4 is the default. Keep the split and merge overlaps equal. The default is 25% of a 1024 px tile."
       ]
+    },
+    {
+      "id": 20,
+      "type": "MarkdownNote",
+      "pos": [
+        -480,
+        -175
+      ],
+      "size": [
+        440,
+        520
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model links",
+      "properties": {},
+      "widgets_values": [
+        "## Model links\n\nDownload each file into the folder shown under `ComfyUI/models`, then press R to refresh the model lists.\n\n**diffusion_models**\n- [Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/main/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors) (4.0 GB)\n\n**vae**\n- [ae.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors) (0.3 GB)\n\n### Alternatives\n- Kandinsky Lab original bf16: [ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/main/transformer/diffusion_pytorch_model.safetensors) (7.9 GB). The file is named `diffusion_pytorch_model.safetensors`, so rename it after downloading."
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [
@@ -1001,7 +1039,7 @@
     "ds": {
       "scale": 0.48,
       "offset": [
-        135,
+        615,
         365
       ]
     }

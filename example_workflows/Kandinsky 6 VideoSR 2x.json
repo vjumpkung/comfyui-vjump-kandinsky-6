@@ -1,7 +1,7 @@
 {
   "id": "b1af7d6a-64c1-4834-872a-bdfaa124fed0",
   "revision": 0,
-  "last_node_id": 20,
+  "last_node_id": 21,
   "last_link_id": 27,
   "nodes": [
     {
@@ -799,10 +799,17 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "VJumpKungKandinsky6ModelLoader"
+        "Node name for S&R": "VJumpKungKandinsky6ModelLoader",
+        "models": [
+          {
+            "name": "kandinsky6_vsr2_int8_convrot.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_vsr2_int8_convrot.safetensors",
+            "directory": "diffusion_models"
+          }
+        ]
       },
       "widgets_values": [
-        "kandinsky-sr/kandinsky6_vsr_2.0_distilled2steps_bf16.safetensors"
+        "kandinsky6_vsr2_int8_convrot.safetensors"
       ]
     },
     {
@@ -831,10 +838,17 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "VJumpKungKandinsky6VideoSRVAELoader"
+        "Node name for S&R": "VJumpKungKandinsky6VideoSRVAELoader",
+        "models": [
+          {
+            "name": "kandinsky6_vsr_kvae_bf16.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/vae/kandinsky6_vsr_kvae_bf16.safetensors",
+            "directory": "vae"
+          }
+        ]
       },
       "widgets_values": [
-        "kandinsky-sr/kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors"
+        "kandinsky6_vsr_kvae_bf16.safetensors"
       ]
     },
     {
@@ -862,10 +876,17 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "VJumpKungKandinsky6LatentUpscaleModelLoader"
+        "Node name for S&R": "VJumpKungKandinsky6LatentUpscaleModelLoader",
+        "models": [
+          {
+            "name": "kandinsky6_vsr_latent_upscaler_x2.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/latent_upscale_models/kandinsky6_vsr_latent_upscaler_x2.safetensors",
+            "directory": "latent_upscale_models"
+          }
+        ]
       },
       "widgets_values": [
-        "kandinsky-sr/kandinsky6_sr_latent_upscaler_x2_bf16.safetensors"
+        "kandinsky6_vsr_latent_upscaler_x2.safetensors"
       ]
     },
     {
@@ -986,7 +1007,31 @@
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "## Kandinsky VideoSR 2.0 \u2013 2\u00d7\nSelect a source video and the three [single-file weights](https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI/tree/main). Keep their subfolders under ComfyUI/models.\n\n* **diffusion_models** \u2013 VideoSR distilled two-step transformer\n* **vae** \u2013 Kandinsky KVAE 3D\n* **latent_upscale_models** \u2013 x2 for 2\u00d7 and 2.25\u00d7, x4 for 4\u00d7\n\nThe WAS weights load in the same three loaders: `kandinsky6_vsr2_w6a8` or `kandinsky6_vsr2_w4a8` (smaller transformers), `kandinsky6_vsr_kvae_bf16` and `kandinsky6_vsr_latent_upscaler_x2` or `_x4`.\n\nThe clip is padded to a multiple of 16, encoded, enlarged in latent space and denoised in overlapping windows. The sampling node sets the window, frame overlap and tile overlap. After decoding, the padding is cropped to the source size times the scale.\n\n**2.25\u00d7** Add Upscale Image By (bilinear, 1.125) before Get Image Size and keep the x2 upscaler.\n**4\u00d7** Load the x4 upscaler and change both Math Expression nodes to `a * 4`.\n\nThe whole clip stays in memory while it runs, about 12 GB of RAM per 121 frames at 4K output. Trim long clips with Trim Video. Use a source with a constant frame rate."
+        "## Kandinsky VideoSR 2.0 \u2013 2\u00d7\nSelect a source video and download the three models from the Model links note.\n\n* **diffusion_models** \u2013 VideoSR distilled two-step transformer\n* **vae** \u2013 Kandinsky KVAE 3D\n* **latent_upscale_models** \u2013 x2 for 2\u00d7 and 2.25\u00d7, x4 for 4\u00d7\n\nThe clip is padded to a multiple of 16, encoded, enlarged in latent space and denoised in overlapping windows. The sampling node sets the window, frame overlap and tile overlap. After decoding, the padding is cropped to the source size times the scale.\n\n**2.25\u00d7** Add Upscale Image By (bilinear, 1.125) before Get Image Size and keep the x2 upscaler.\n**4\u00d7** Load the x4 upscaler and change both Math Expression nodes to `a * 4`.\n\nThe whole clip stays in memory while it runs, about 12 GB of RAM per 121 frames at 4K output. Trim long clips with Trim Video. Use a source with a constant frame rate."
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 21,
+      "type": "MarkdownNote",
+      "pos": [
+        -480,
+        -420
+      ],
+      "size": [
+        440,
+        520
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model links",
+      "properties": {},
+      "widgets_values": [
+        "## Model links\n\nDownload each file into the folder shown under `ComfyUI/models`, then press R to refresh the model lists.\n\n**diffusion_models**\n- [kandinsky6_vsr2_int8_convrot.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_vsr2_int8_convrot.safetensors) (2.1 GB)\n\n**vae**\n- [kandinsky6_vsr_kvae_bf16.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/vae/kandinsky6_vsr_kvae_bf16.safetensors) (3.5 GB)\n\n**latent_upscale_models**\n- [kandinsky6_vsr_latent_upscaler_x2.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/latent_upscale_models/kandinsky6_vsr_latent_upscaler_x2.safetensors) (1.5 GB)\n\n### Alternatives\n- Smaller transformers: [kandinsky6_vsr2_w6a8.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_vsr2_w6a8.safetensors) (1.8 GB) or [kandinsky6_vsr2_w4a8.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_vsr2_w4a8.safetensors) (1.6 GB)\n- For 4x: [kandinsky6_vsr_latent_upscaler_x4.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/latent_upscale_models/kandinsky6_vsr_latent_upscaler_x4.safetensors) (2.9 GB)\n- Kandinsky Lab original transformer: [VSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/transformer/diffusion_pytorch_model.safetensors) (3.2 GB). Keep the VAE and upscaler above. The file is named `diffusion_pytorch_model.safetensors`, so rename it after downloading."
       ],
       "color": "#432",
       "bgcolor": "#653"
@@ -1216,7 +1261,7 @@
     "ds": {
       "scale": 0.45,
       "offset": [
-        60,
+        540,
         520
       ]
     }

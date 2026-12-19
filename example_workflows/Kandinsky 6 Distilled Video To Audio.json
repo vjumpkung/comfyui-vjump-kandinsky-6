@@ -1,7 +1,7 @@
 {
   "id": "dfe1cd3a-0dde-4ffa-a67e-c114d0d66b4d",
   "revision": 0,
-  "last_node_id": 110,
+  "last_node_id": 111,
   "last_link_id": 19,
   "nodes": [
     {
@@ -20,7 +20,14 @@
       "mode": 0,
       "properties": {
         "Node name for S&R": "VJumpKungKandinsky6ModelLoader",
-        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6",
+        "models": [
+          {
+            "name": "kandinsky6_pro_distill_5s_int8_convrot.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_pro_distill_5s_int8_convrot.safetensors",
+            "directory": "diffusion_models"
+          }
+        ]
       },
       "inputs": [],
       "outputs": [
@@ -53,7 +60,19 @@
       "mode": 0,
       "properties": {
         "Node name for S&R": "VJumpKungKandinsky6DualCLIPLoader",
-        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6",
+        "models": [
+          {
+            "name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+            "directory": "text_encoders"
+          },
+          {
+            "name": "clip_l.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/text_encoders/clip_l.safetensors",
+            "directory": "text_encoders"
+          }
+        ]
       },
       "inputs": [],
       "outputs": [
@@ -87,7 +106,14 @@
       "mode": 0,
       "properties": {
         "Node name for S&R": "VJumpKungKandinsky6AudioVAELoader",
-        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6"
+        "aux_id": "vjumpkung/comfyui-vjump-kandinsky-6",
+        "models": [
+          {
+            "name": "kandinsky6_audio_vae.safetensors",
+            "url": "https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/vae/kandinsky6_audio_vae.safetensors",
+            "directory": "vae"
+          }
+        ]
       },
       "inputs": [],
       "outputs": [
@@ -120,7 +146,14 @@
       "mode": 0,
       "properties": {
         "Node name for S&R": "VAELoader",
-        "cnr_id": "comfy-core"
+        "cnr_id": "comfy-core",
+        "models": [
+          {
+            "name": "hunyuan_video_vae_bf16.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/HunyuanVideo_repackaged/resolve/main/split_files/vae/hunyuan_video_vae_bf16.safetensors",
+            "directory": "vae"
+          }
+        ]
       },
       "inputs": [],
       "outputs": [
@@ -649,6 +682,30 @@
         "auto",
         "auto"
       ]
+    },
+    {
+      "id": 111,
+      "type": "MarkdownNote",
+      "pos": [
+        -460,
+        30
+      ],
+      "size": [
+        440,
+        520
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model links",
+      "properties": {},
+      "widgets_values": [
+        "## Model links\n\nDownload each file into the folder shown under `ComfyUI/models`, then press R to refresh the model lists.\n\n**diffusion_models**\n- [kandinsky6_pro_distill_5s_int8_convrot.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_pro_distill_5s_int8_convrot.safetensors) (34.9 GB)\n\n**text_encoders**\n- [qwen_2.5_vl_7b_fp8_scaled.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors) (9.4 GB)\n- [clip_l.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/text_encoders/clip_l.safetensors) (0.2 GB)\n\n**vae**\n- [kandinsky6_audio_vae.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/vae/kandinsky6_audio_vae.safetensors) (1.7 GB)\n- [hunyuan_video_vae_bf16.safetensors](https://huggingface.co/Comfy-Org/HunyuanVideo_repackaged/resolve/main/split_files/vae/hunyuan_video_vae_bf16.safetensors) (0.5 GB)\n\n### Alternatives\n- Smaller: [kandinsky6_lite_distill_5s_int8_convrot.safetensors](https://huggingface.co/WAS/was-node-suite-weights/resolve/main/models/kandinsky6/diffusion_models/kandinsky6_lite_distill_5s_int8_convrot.safetensors) (4.2 GB), INT8\n- Kandinsky Lab originals: [Pro Distill](https://huggingface.co/kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers/resolve/main/transformer/diffusion_pytorch_model.safetensors) (60.3 GB) or [Lite Distill](https://huggingface.co/kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers/resolve/main/transformer/diffusion_pytorch_model.safetensors) (6.4 GB)\n\nThe originals are all named `diffusion_pytorch_model.safetensors`. Rename them after downloading, then select the file in the loader."
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [
@@ -811,7 +868,7 @@
     "ds": {
       "scale": 0.4,
       "offset": [
-        60,
+        540,
         90
       ]
     }

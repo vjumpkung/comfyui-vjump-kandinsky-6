@@ -699,6 +699,34 @@ class TestExampleWorkflows(unittest.TestCase):
                 outputs = [out.display_name or out.id for out in schema.outputs]
                 self.assertEqual(len(node["outputs"]), len(outputs), node["type"])
 
+    def test_loaders_link_their_models(self):
+        directories = {
+            "VJumpKungKandinsky6ModelLoader": "diffusion_models",
+            "UNETLoader": "diffusion_models",
+            "VJumpKungKandinsky6DualCLIPLoader": "text_encoders",
+            "VAELoader": "vae",
+            "VJumpKungKandinsky6AudioVAELoader": "vae",
+            "VJumpKungKandinsky6VideoSRVAELoader": "vae",
+            "VJumpKungKandinsky6LatentUpscaleModelLoader": "latent_upscale_models",
+        }
+        for name, workflow in self.workflows.items():
+            for node in workflow["nodes"]:
+                values = node.get("widgets_values") or []
+                if isinstance(values, dict):
+                    values = list(values.values())
+                files = [
+                    v for v in values if isinstance(v, str) and v.endswith(".safetensors")
+                ]
+                models = node["properties"].get("models", [])
+                with self.subTest(workflow=name, node=node["id"]):
+                    self.assertEqual([m["name"] for m in models], files)
+                    for model in models:
+                        self.assertNotIn("/", model["name"])
+                        self.assertTrue(model["url"].startswith("https://huggingface.co/"))
+                        self.assertIn("/resolve/", model["url"])
+                        self.assertTrue(model["url"].endswith("/" + model["name"]))
+                        self.assertEqual(model["directory"], directories[node["type"]])
+
 
 if __name__ == "__main__":
     unittest.main()

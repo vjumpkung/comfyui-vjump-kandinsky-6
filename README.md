@@ -1,6 +1,6 @@
 # VJUMPKUNG Kandinsky 6 for ComfyUI
 
-Generate synchronized video and audio from text, images, a soundtrack, or a video. Upscale images with Kandinsky ImageSR 2.0 or Flash and long clips with Kandinsky VideoSR 2.0. Open the [example workflows](example_workflows) and select your local files.
+Generate synchronized video and audio from text, images, a soundtrack, or a video. Upscale images with Kandinsky ImageSR 2.0 or Flash and long clips with Kandinsky VideoSR 2.0. Open the [example workflows](example_workflows). They link every model they need, so ComfyUI can offer missing files for download.
 
 ## Installation
 
@@ -12,16 +12,16 @@ The extension makes no changes to ComfyUI core files and downloads no weights. T
 
 ## ImageSR 2.0 and Flash
 
-Use ComfyUI with **Kandinsky ImageSR Scheduler** and Comfy Kitchen with `na2d`. Both workflows use **Load Diffusion Model**, the [FLUX.1 autoencoder](https://huggingface.co/black-forest-labs/FLUX.1-schnell/blob/main/ae.safetensors) in `models/vae/ae.safetensors`, empty conditioning and one Euler step without added noise.
+Use ComfyUI with **Kandinsky ImageSR Scheduler** and Comfy Kitchen with `na2d`. Both workflows use **Load Diffusion Model**, the [FLUX.1 autoencoder](https://huggingface.co/Comfy-Org/z_image_turbo/blob/main/split_files/vae/ae.safetensors) in `models/vae/ae.safetensors`, empty conditioning and one Euler step without added noise.
 
-Download the selected transformer into `models/diffusion_models`. Both upstream files are named `diffusion_pytorch_model.safetensors`. Rename them as shown or select the matching file in each workflow.
+Download the selected transformer into `models/diffusion_models`. Only the bf16 originals, [ImageSR 2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/main/transformer) and [Flash](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash/tree/main/transformer), are named `diffusion_pytorch_model.safetensors` and need renaming.
 
-| Workflow                                                                      | Transformer filename                                                                                                             |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [ImageSR 2.0](example_workflows/Kandinsky%20ImageSR%202.0.json)               | [Kandinsky-ImageSR-2.0.safetensors](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/main/transformer)             |
-| [ImageSR 2.0 Flash](example_workflows/Kandinsky%20ImageSR%202.0%20Flash.json) | [Kandinsky-ImageSR-2.0-Flash.safetensors](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash/tree/main/transformer) |
+| Workflow                                                                      | Transformer filename                                                                                                                                                                                |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [ImageSR 2.0](example_workflows/Kandinsky%20ImageSR%202.0.json)               | [Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/blob/main/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors)                   |
+| [ImageSR 2.0 Flash](example_workflows/Kandinsky%20ImageSR%202.0%20Flash.json) | [Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot/blob/main/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors) |
 
-Set **Scale** to 1 for enhancement, 2 or 4 for enlargement. Start with creativity 4. Standard ImageSR splits the upscaled image into 1024 px tiles with 256 px overlap. Keep the split and merge overlaps equal. Flash uses a shared latent, tiled VAE and wavelet color correction. Keep this extension enabled for Flash model detection.
+Set **Scale** to 1 for enhancement, 2 or 4 for enlargement. Start with creativity 4. Both workflows split the upscaled image into 1024 px tiles with 256 px overlap. Keep the split and merge overlaps equal. Keep this extension enabled for Flash model detection.
 
 ## VideoSR 2.0
 
@@ -33,7 +33,7 @@ Open [VideoSR 2×](example_workflows/Kandinsky%206%20VideoSR%202x.json) and sele
 | `vae/`                   | `kandinsky-sr/kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors`                                                                        | `kandinsky6_vsr_kvae_bf16.safetensors`                                                                                                                     |
 | `latent_upscale_models/` | `kandinsky-sr/kandinsky6_sr_latent_upscaler_x2_bf16.safetensors` or `..._x4_bf16.safetensors`                                      | `kandinsky6_vsr_latent_upscaler_x2.safetensors` or `kandinsky6_vsr_latent_upscaler_x4.safetensors`                                                         |
 
-Use the x2 upscaler for 2× or 2.25× and the x4 upscaler for 4×. WAS repackaged the same Kandinsky Lab weights. Its W6A8 (1.7 GiB) and W4A8 (1.5 GiB) transformers are the smaller options next to the 3.0 GiB bf16 file. The example workflow selects the PedroMarinhoDev files. The original Diffusers bundle can also be repackaged with the [conversion scripts](https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR/tree/a5ab693585df5d53686057f3edf5aae8bcbe66a1/tools).
+Use the x2 upscaler for 2× or 2.25× and the x4 upscaler for 4×. WAS repackaged the same Kandinsky Lab weights. Its W6A8 (1.7 GiB) and W4A8 (1.5 GiB) transformers are the smaller options next to the 3.0 GiB bf16 file. The example workflow selects the WAS files with the INT8 ConvRot transformer. The original Diffusers bundle can also be repackaged with the [conversion scripts](https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR/tree/a5ab693585df5d53686057f3edf5aae8bcbe66a1/tools).
 
 The workflow pads the frames to a multiple of 16, encodes them with **Load VideoSR VAE**, enlarges the latent with **Latent Upscale** and denoises it with Sampler Custom. **VideoSR Sampling** supplies the sampler and the two-step sigmas. It denoises windows of **window_frames** (121 by default) that share **overlap_frames** (9) frames, and blends spatial tiles by **tile_overlap**. Lower **window_frames** to reduce VRAM. Decode (Tiled) turns the result into frames, and Crop Image (Center) removes the padding. The 2.25× and 4× variants are described in the workflow note.
 
@@ -48,7 +48,7 @@ The whole clip stays in memory while it runs, about 12 GB of RAM per 121 frames 
 | `models/vae`              | [hunyuan_video_vae_bf16.safetensors](https://huggingface.co/Comfy-Org/HunyuanVideo_repackaged/tree/main/split_files/vae)                                                                                                                                                               | ComfyUI Load VAE               |
 | `models/vae`              | [Kandinsky 6 audio VAE with embedded BigVGAN](https://huggingface.co/kabachuha/kandinsky6_audio_vae)                                                                                                                                                                                   | VJUMPKUNG Load Audio VAE       |
 
-The example uses `Kandinsky-6.0-Lite-distill-5s.safetensors` as the transformer filename. Select the actual file in the loader if yours has a different name. Image references require an I2VA-capable checkpoint with visual token-type embeddings.
+The examples select `kandinsky6_pro_distill_5s_int8_convrot.safetensors` as the transformer filename. Select the actual file in the loader if yours has a different name. Image references require an I2VA-capable checkpoint with visual token-type embeddings.
 
 ### Repackaged ComfyUI weights
 

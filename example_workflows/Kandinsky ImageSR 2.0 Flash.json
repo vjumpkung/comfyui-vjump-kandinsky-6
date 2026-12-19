@@ -1,8 +1,8 @@
 {
   "id": "c09f6aa3-0514-4a7a-84d3-a9093ad99c44",
   "revision": 0,
-  "last_node_id": 17,
-  "last_link_id": 21,
+  "last_node_id": 20,
+  "last_link_id": 24,
   "nodes": [
     {
       "id": 1,
@@ -112,8 +112,7 @@
           "type": "IMAGE",
           "links": [
             3,
-            4,
-            20
+            4
           ],
           "slot_index": 0
         }
@@ -152,7 +151,7 @@
           "name": "width",
           "type": "INT",
           "links": [
-            17
+            22
           ],
           "slot_index": 0
         },
@@ -160,7 +159,7 @@
           "name": "height",
           "type": "INT",
           "links": [
-            18
+            23
           ],
           "slot_index": 1
         },
@@ -203,7 +202,8 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            6
+            6,
+            7
           ],
           "slot_index": 0
         }
@@ -237,16 +237,23 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            8
+            10
           ],
           "slot_index": 0
         }
       ],
       "properties": {
-        "Node name for S&R": "UNETLoader"
+        "Node name for S&R": "UNETLoader",
+        "models": [
+          {
+            "name": "Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+            "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot/resolve/main/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+            "directory": "diffusion_models"
+          }
+        ]
       },
       "widgets_values": [
-        "Kandinsky-ImageSR-2.0-Flash.safetensors",
+        "Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
         "default"
       ],
       "title": "Kandinsky ImageSR 2.0 Flash  •  Transformer"
@@ -271,14 +278,21 @@
           "name": "VAE",
           "type": "VAE",
           "links": [
-            7,
-            15
+            9,
+            17
           ],
           "slot_index": 0
         }
       ],
       "properties": {
-        "Node name for S&R": "VAELoader"
+        "Node name for S&R": "VAELoader",
+        "models": [
+          {
+            "name": "ae.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+            "directory": "vae"
+          }
+        ]
       },
       "widgets_values": [
         "ae.safetensors"
@@ -305,8 +319,8 @@
           "name": "CONDITIONING",
           "type": "CONDITIONING",
           "links": [
-            9,
-            10
+            11,
+            12
           ],
           "slot_index": 0
         }
@@ -336,7 +350,7 @@
           "name": "SAMPLER",
           "type": "SAMPLER",
           "links": [
-            11
+            13
           ],
           "slot_index": 0
         }
@@ -377,7 +391,7 @@
           "name": "SIGMAS",
           "type": "SIGMAS",
           "links": [
-            12
+            14
           ],
           "slot_index": 0
         }
@@ -392,28 +406,119 @@
     },
     {
       "id": 11,
-      "type": "VAEEncodeTiled",
+      "type": "SplitImageToTileList",
       "pos": [
-        1340,
+        1020,
         370
       ],
       "size": [
-        255,
-        195
+        270,
+        155
       ],
       "flags": {},
       "order": 10,
       "mode": 0,
       "inputs": [
         {
-          "name": "pixels",
+          "name": "image",
           "type": "IMAGE",
           "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SplitImageToTileList"
+      },
+      "widgets_values": [
+        1024,
+        1024,
+        256
+      ]
+    },
+    {
+      "id": 12,
+      "type": "GetImageSize",
+      "pos": [
+        1050,
+        655
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            19
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            20
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetImageSize"
+      },
+      "widgets_values": [],
+      "title": "Padded dimensions"
+    },
+    {
+      "id": 13,
+      "type": "VAEEncode",
+      "pos": [
+        1340,
+        370
+      ],
+      "size": [
+        255,
+        80
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 8
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": 7
+          "link": 9
         }
       ],
       "outputs": [
@@ -421,23 +526,18 @@
           "name": "LATENT",
           "type": "LATENT",
           "links": [
-            13
+            15
           ],
           "slot_index": 0
         }
       ],
       "properties": {
-        "Node name for S&R": "VAEEncodeTiled"
+        "Node name for S&R": "VAEEncode"
       },
-      "widgets_values": [
-        1024,
-        256,
-        64,
-        8
-      ]
+      "widgets_values": []
     },
     {
-      "id": 12,
+      "id": 14,
       "type": "SamplerCustom",
       "pos": [
         1650,
@@ -448,38 +548,38 @@
         275
       ],
       "flags": {},
-      "order": 11,
+      "order": 13,
       "mode": 0,
       "inputs": [
         {
           "name": "model",
           "type": "MODEL",
-          "link": 8
+          "link": 10
         },
         {
           "name": "positive",
           "type": "CONDITIONING",
-          "link": 9
+          "link": 11
         },
         {
           "name": "negative",
           "type": "CONDITIONING",
-          "link": 10
+          "link": 12
         },
         {
           "name": "sampler",
           "type": "SAMPLER",
-          "link": 11
+          "link": 13
         },
         {
           "name": "sigmas",
           "type": "SIGMAS",
-          "link": 12
+          "link": 14
         },
         {
           "name": "latent_image",
           "type": "LATENT",
-          "link": 13
+          "link": 15
         }
       ],
       "outputs": [
@@ -487,7 +587,7 @@
           "name": "output",
           "type": "LATENT",
           "links": [
-            14
+            16
           ],
           "slot_index": 0
         },
@@ -510,29 +610,29 @@
       "title": "One Euler step  •  No noise"
     },
     {
-      "id": 13,
-      "type": "VAEDecodeTiled",
+      "id": 15,
+      "type": "VAEDecode",
       "pos": [
         1970,
         370
       ],
       "size": [
         255,
-        195
+        80
       ],
       "flags": {},
-      "order": 12,
+      "order": 14,
       "mode": 0,
       "inputs": [
         {
           "name": "samples",
           "type": "LATENT",
-          "link": 14
+          "link": 16
         },
         {
           "name": "vae",
           "type": "VAE",
-          "link": 15
+          "link": 17
         }
       ],
       "outputs": [
@@ -540,23 +640,74 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            16
+            18
           ],
           "slot_index": 0
         }
       ],
       "properties": {
-        "Node name for S&R": "VAEDecodeTiled"
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 16,
+      "type": "ImageMergeTileList",
+      "pos": [
+        2290,
+        500
+      ],
+      "size": [
+        275,
+        155
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_list",
+          "type": "IMAGE",
+          "link": 18
+        },
+        {
+          "name": "final_width",
+          "type": "INT",
+          "link": 19,
+          "widget": {
+            "name": "final_width"
+          }
+        },
+        {
+          "name": "final_height",
+          "type": "INT",
+          "link": 20,
+          "widget": {
+            "name": "final_height"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            21
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageMergeTileList"
       },
       "widgets_values": [
         1024,
-        256,
-        64,
-        8
+        1024,
+        256
       ]
     },
     {
-      "id": 14,
+      "id": 17,
       "type": "CenterCropImages",
       "pos": [
         2620,
@@ -567,18 +718,18 @@
         110
       ],
       "flags": {},
-      "order": 13,
+      "order": 16,
       "mode": 0,
       "inputs": [
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 16
+          "link": 21
         },
         {
           "name": "width",
           "type": "INT",
-          "link": 17,
+          "link": 22,
           "widget": {
             "name": "width"
           }
@@ -586,7 +737,7 @@
         {
           "name": "height",
           "type": "INT",
-          "link": 18,
+          "link": 23,
           "widget": {
             "name": "height"
           }
@@ -597,7 +748,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            19
+            24
           ],
           "slot_index": 0
         }
@@ -612,55 +763,10 @@
       "title": "Remove padding"
     },
     {
-      "id": 15,
-      "type": "ColorTransfer",
-      "pos": [
-        2950,
-        510
-      ],
-      "size": [
-        270,
-        170
-      ],
-      "flags": {},
-      "order": 14,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image_target",
-          "type": "IMAGE",
-          "link": 19
-        },
-        {
-          "name": "image_ref",
-          "type": "IMAGE",
-          "link": 20
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            21
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ColorTransfer"
-      },
-      "widgets_values": [
-        "wavelet",
-        "per_frame",
-        1.0
-      ]
-    },
-    {
-      "id": 16,
+      "id": 18,
       "type": "SaveImage",
       "pos": [
-        3280,
+        2950,
         340
       ],
       "size": [
@@ -668,13 +774,13 @@
         435
       ],
       "flags": {},
-      "order": 15,
+      "order": 17,
       "mode": 0,
       "inputs": [
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 21
+          "link": 24
         }
       ],
       "outputs": [],
@@ -686,7 +792,7 @@
       ]
     },
     {
-      "id": 17,
+      "id": 19,
       "type": "Note",
       "pos": [
         0,
@@ -697,7 +803,7 @@
         245
       ],
       "flags": {},
-      "order": 16,
+      "order": 18,
       "mode": 0,
       "inputs": [],
       "outputs": [],
@@ -705,8 +811,32 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "Kandinsky ImageSR 2.0 Flash\n\nChoose the matching transformer and FLUX.1 ae.safetensors, then load an image. Set scale once below. Creativity 4 is the default. Flash uses a shared latent and wavelet color correction. Keep the VJUMPKUNG extension enabled for Flash model detection."
+        "Kandinsky ImageSR 2.0 Flash\n\nDownload the models from the Model links note, then load an image. Set scale once below. Creativity 4 is the default. Keep the split and merge overlaps equal. The default is 25% of a 1024 px tile. Keep the VJUMPKUNG extension enabled for Flash model detection."
       ]
+    },
+    {
+      "id": 20,
+      "type": "MarkdownNote",
+      "pos": [
+        -480,
+        -175
+      ],
+      "size": [
+        440,
+        520
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model links",
+      "properties": {},
+      "widgets_values": [
+        "## Model links\n\nDownload each file into the folder shown under `ComfyUI/models`, then press R to refresh the model lists.\n\n**diffusion_models**\n- [Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot/resolve/main/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors) (2.1 GB)\n\n**vae**\n- [ae.safetensors](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors) (0.3 GB)\n\n### Alternatives\n- Kandinsky Lab original bf16: [ImageSR 2.0 Flash](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash/resolve/main/transformer/diffusion_pytorch_model.safetensors) (4.1 GB). The file is named `diffusion_pytorch_model.safetensors`, so rename it after downloading."
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [
@@ -760,121 +890,145 @@
     ],
     [
       7,
+      5,
+      0,
+      12,
+      0,
+      "IMAGE"
+    ],
+    [
+      8,
+      11,
+      0,
+      13,
+      0,
+      "IMAGE"
+    ],
+    [
+      9,
       7,
       0,
-      11,
+      13,
       1,
       "VAE"
     ],
     [
-      8,
+      10,
       6,
       0,
-      12,
+      14,
       0,
       "MODEL"
     ],
     [
-      9,
+      11,
       8,
       0,
-      12,
+      14,
       1,
       "CONDITIONING"
     ],
     [
-      10,
+      12,
       8,
       0,
-      12,
+      14,
       2,
       "CONDITIONING"
     ],
     [
-      11,
+      13,
       9,
       0,
-      12,
+      14,
       3,
       "SAMPLER"
     ],
     [
-      12,
+      14,
       10,
       0,
-      12,
+      14,
       4,
       "SIGMAS"
     ],
     [
+      15,
       13,
-      11,
       0,
-      12,
+      14,
       5,
       "LATENT"
     ],
     [
+      16,
       14,
-      12,
       0,
-      13,
+      15,
       0,
       "LATENT"
     ],
     [
-      15,
+      17,
       7,
       0,
-      13,
+      15,
       1,
       "VAE"
     ],
     [
-      16,
-      13,
+      18,
+      15,
       0,
-      14,
+      16,
       0,
       "IMAGE"
     ],
     [
-      17,
-      4,
+      19,
+      12,
       0,
-      14,
+      16,
       1,
       "INT"
     ],
     [
-      18,
-      4,
+      20,
+      12,
       1,
-      14,
+      16,
       2,
       "INT"
     ],
     [
-      19,
-      14,
-      0,
-      15,
-      0,
-      "IMAGE"
-    ],
-    [
-      20,
-      3,
-      0,
-      15,
-      1,
-      "IMAGE"
-    ],
-    [
       21,
-      15,
-      0,
       16,
+      0,
+      17,
+      0,
+      "IMAGE"
+    ],
+    [
+      22,
+      4,
+      0,
+      17,
+      1,
+      "INT"
+    ],
+    [
+      23,
+      4,
+      1,
+      17,
+      2,
+      "INT"
+    ],
+    [
+      24,
+      17,
+      0,
+      18,
       0,
       "IMAGE"
     ]
@@ -885,7 +1039,7 @@
     "ds": {
       "scale": 0.48,
       "offset": [
-        135,
+        615,
         365
       ]
     }
