@@ -250,6 +250,22 @@ class TestSampling(unittest.TestCase):
         torch.testing.assert_close(tiled, single, atol=1e-5, rtol=1e-5)
         self.assertFalse(torch.allclose(tiled, x))
 
+    def test_console_bar_counts_every_tile(self):
+        with patch.object(sr_sampling, "tqdm") as bar:
+            sr_sampling.sample_video_sr(
+                pointwise_model(),
+                torch.randn(1, 8, 5, 40, 40),
+                sr_sampling.piflow_sigmas(2, 0.5, 5.0),
+                extra_args={"model_options": {}},
+                disable=True,
+                window=3,
+                overlap=1,
+            )
+        # 2 steps of 2 windows, 2 rows and 2 columns
+        self.assertEqual(bar.call_args.kwargs["total"], 16)
+        self.assertTrue(bar.call_args.kwargs["disable"])
+        self.assertEqual(bar.return_value.__enter__().update.call_count, 16)
+
     def test_single_sigma_returns_input(self):
         x = torch.randn(1, 8, 1, 4, 4)
         out = sr_sampling.sample_video_sr(None, x, torch.tensor([0.0]))

@@ -3,6 +3,7 @@
 import math
 
 import torch
+from tqdm.auto import tqdm
 
 import comfy.model_management
 import comfy.samplers
@@ -79,55 +80,62 @@ def sample_video_sr(
     ]
     raws = sigmas / (shift + (1 - shift) * sigmas)
     steps = len(sigmas) - 1
-    pbar = comfy.utils.ProgressBar(
-        steps * x.shape[0] * tile_count(x.shape[2:], tile, overlaps)
-    )
-    for i in range(steps):
-        sigma, raw, raw_next = sigmas[i : i + 1], raws[i : i + 1], raws[i + 1 : i + 2]
-        substeps = max(
-            round(float(raw - raw_next) * settings["num_policy_substeps"]), 1
-        )
+    total = steps * x.shape[0] * tile_count(x.shape[2:], tile, overlaps)
+    pbar = comfy.utils.ProgressBar(total)
+    with tqdm(total=total, desc="VideoSR tiles", disable=disable) as bar:
+        for i in range(steps):
+            sigma = sigmas[i : i + 1]
+            raw, raw_next = raws[i : i + 1], raws[i + 1 : i + 2]
+            substeps = max(
+                round(float(raw - raw_next) * settings["num_policy_substeps"]), 1
+            )
 
-        def step(part):
-            comfy.model_management.throw_exception_if_processing_interrupted()
-            out = dit(
-                part.to(base.get_dtype_inference()),
-                base.model_sampling.timestep(sigma).float(),
-                transformer_options={**options, "sigmas": sigma},
-                collapse_grids=False,
-            )
-            policy = DXPolicy(
-                out.float().unflatten(1, (dit.n_grid, -1)),
-                part,
-                sigma,
-                raw - raw_next,
-                shift=shift,
-                eps=settings["eps"],
-            )
-            return policy_rollout_fm(part, sigma, raw, raw_next, substeps, policy)[0]
+            def step(part):
+                comfy.model_management.throw_exception_if_processing_interrupted()
+                out = dit(
+                    part.to(base.get_dtype_inference()),
+                    base.model_sampling.timestep(sigma).float(),
+                    transformer_options={**options, "sigmas": sigma},
+                    collapse_grids=False,
+                )
+                policy = DXPolicy(
+                    out.float().unflatten(1, (dit.n_grid, -1)),
+                    part,
+                    sigma,
+                    raw - raw_next,
+                    shift=shift,
+                    eps=settings["eps"],
+                )
+                part, _ = policy_rollout_fm(
+                    part, sigma, raw, raw_next, substeps, policy
+                )
+                # wait for the queued GPU work, or the bar runs a tile ahead
+                comfy.model_management.synchronize()
+                bar.update(1)
+                return part
 
-        previous = x
-        x = comfy.utils.tiled_scale_multidim(
-            x,
-            step,
-            tile=tile,
-            overlap=overlaps,
-            upscale_amount=1,
-            out_channels=x.shape[1],
-            output_device=x.device,
-            pbar=pbar,
-        )
-        if callback is not None:
-            denoised = previous + (x - previous) * sigma / (sigma - sigmas[i + 1])
-            callback(
-                {
-                    "x": x,
-                    "i": i,
-                    "sigma": sigmas[i],
-                    "sigma_hat": sigmas[i],
-                    "denoised": denoised,
-                }
+            previous = x
+            x = comfy.utils.tiled_scale_multidim(
+                x,
+                step,
+                tile=tile,
+                overlap=overlaps,
+                upscale_amount=1,
+                out_channels=x.shape[1],
+                output_device=x.device,
+                pbar=pbar,
             )
+            if callback is not None:
+                denoised = previous + (x - previous) * sigma / (sigma - sigmas[i + 1])
+                callback(
+                    {
+                        "x": x,
+                        "i": i,
+                        "sigma": sigmas[i],
+                        "sigma_hat": sigmas[i],
+                        "denoised": denoised,
+                    }
+                )
     return x
 
 
