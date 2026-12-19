@@ -70,7 +70,7 @@ ComfyUI may report `clip missing: ['text_projection.weight']` for the mirrored C
 Both [generation modes](https://github.com/kandinskylab/kandinsky-6/blob/main/docs/generation_modes.md#audio-to-video) use a prompt and one source clip. Set width, height and frame count on the empty joint latent. The examples use 121 frames at 24 fps, batch size 1. Longer sources are trimmed. Reduce the frame count if the source is too short. Audio can be padded by up to one frame.
 
 - [Audio to video](example_workflows/Kandinsky%206%20Distilled%20Audio%20To%20Video.json) needs an audio VAE with an encoder. The node converts the source to mono at 44.1 kHz and sends that soundtrack to **Create Video**.
-- [Video to audio](example_workflows/Kandinsky%206%20Distilled%20Video%20To%20Audio.json) samples and resizes the source frames, encodes them with the HunyuanVideo VAE and sends the frames directly to **Create Video**.
+- [Video to audio](example_workflows/Kandinsky%206%20Distilled%20Video%20To%20Audio.json) accepts an `IMAGE` batch in playback order. For a video file, connect **Load Video** to **Get Video Components**, then connect `images` and `fps` to **Video to Audio**'s `images` and `source_fps` inputs. For other image batches, set `source_fps` to their playback rate (default 24). The node resamples and resizes the frames for the HunyuanVideo VAE. Connect `source_frames` to **Create Video** at 24 fps.
 
 Keep the conditioning and joint latent from the same node connected to the sampler. The model holds the supplied stream clean at timestep zero. Omit image guides and EasyCache. For standard CFG sampling, connect separate positive and negative prompts and use both conditioning outputs.
 
