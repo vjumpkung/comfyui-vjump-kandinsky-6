@@ -2,7 +2,6 @@
 
 import math
 
-import av
 import torch
 from tqdm.auto import tqdm
 
@@ -12,7 +11,7 @@ import comfy.nested_tensor
 import comfy.samplers
 import comfy.utils
 import node_helpers
-from comfy_api.latest import InputImpl, io
+from comfy_api.latest import io
 
 from . import piflow
 from .core_contract import (
@@ -562,53 +561,27 @@ class VJumpKungKandinsky6AudioToVideo(io.ComfyNode):
         )
 
 
-def _video_frames(video, length, fps, width, height):
-    if (
-        isinstance(video, InputImpl.VideoFromFile)
-        and video.get_active_trim_window() == (0.0, 0.0)
-        and video.get_active_crop_rect() is None
-    ):
-        # Sample by presentation time and stop decoding once the clip is full.
-        frames = []
-        with av.open(video.get_stream_source()) as container:
-            if not container.streams.video:
-                raise ValueError("The source file has no video stream.")
-            stream = container.streams.video[0]
-            rate = float(stream.average_rate or fps)
-            for index, frame in enumerate(container.decode(video=0)):
-                timestamp = frame.time if frame.time is not None else index / rate
-                if index == 0:
-                    first = timestamp
-                elapsed = timestamp - first
-                if len(frames) / fps <= elapsed + 1e-6:
-                    rgb = frame.reformat(width=width, height=height, format="rgb24")
-                    image = torch.from_numpy(rgb.to_ndarray())
-                    while len(frames) < length and len(frames) / fps <= elapsed + 1e-6:
-                        frames.append(image)
-                if len(frames) == length:
-                    break
-        if frames and (length - 1) / fps < elapsed + 1 / rate + 1e-6:
-            frames.extend([frames[-1]] * (length - len(frames)))
-            return torch.stack(frames).float().div_(255)
+def _video_frames(images, source_fps, length, fps, width, height):
+    if source_fps is None:
+        source_fps = fps
+    if source_fps <= 0:
+        raise ValueError("Source frame rate must be positive.")
+    count = images.shape[0]
+    if not count or (length - 1) / fps > count / source_fps + 1e-6:
+        raise ValueError(
+            f"Video is too short. Supply {length} frames at {fps:g} fps or reduce length."
+        )
+    if source_fps == fps and count >= length:
+        frames = images[:length, :, :, :3]
     else:
-        components = video.get_components()
-        images = components.images
-        rate = float(components.frame_rate)
-        if images.shape[0] and (length - 1) / fps < images.shape[0] / rate + 1e-6:
-            indices = [
-                min(math.ceil(i * rate / fps - 1e-6), images.shape[0] - 1)
-                for i in range(length)
-            ]
-            return comfy.utils.common_upscale(
-                images[indices, :, :, :3].movedim(-1, 1),
-                width,
-                height,
-                "bilinear",
-                "disabled",
-            ).movedim(1, -1)
-    raise ValueError(
-        f"Video is too short. Supply {length} frames at {fps:g} fps or reduce length."
-    )
+        indices = [
+            min(math.ceil(i * source_fps / fps - 1e-6), count - 1)
+            for i in range(length)
+        ]
+        frames = images[indices, :, :, :3]
+    return comfy.utils.common_upscale(
+        frames.movedim(-1, 1), width, height, "bilinear", "disabled"
+    ).movedim(1, -1)
 
 
 class VJumpKungKandinsky6VideoToAudio(io.ComfyNode):
@@ -618,14 +591,26 @@ class VJumpKungKandinsky6VideoToAudio(io.ComfyNode):
             node_id="VJumpKungKandinsky6VideoToAudio",
             display_name="VJUMPKUNG Kandinsky 6 Video to Audio",
             category="VJUMPKUNG/Kandinsky 6",
-            description="Generate audio for a video sampled at the latent's frame rate and resolution. Connect source_frames to Create Video.",
+            description="Generate audio for a batch of frames sampled at the latent's frame rate and resolution. Connect source_frames to Create Video.",
             search_aliases=["V2A"],
             inputs=[
                 io.Conditioning.Input("positive"),
                 io.Conditioning.Input("negative"),
                 io.Latent.Input("empty_latent"),
-                io.Video.Input("video"),
+                io.Image.Input(
+                    "video",
+                    display_name="images",
+                    tooltip="Video frames in playback order.",
+                ),
                 io.Vae.Input("vae"),
+                io.Float.Input(
+                    "source_fps",
+                    optional=True,
+                    default=GENERATION_DEFAULTS["fps"],
+                    min=0.01,
+                    step=0.01,
+                    tooltip="Frame rate of the input images. Connect fps from Get Video Components.",
+                ),
             ],
             outputs=[
                 io.Conditioning.Output(display_name="positive"),
@@ -636,10 +621,10 @@ class VJumpKungKandinsky6VideoToAudio(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, positive, negative, empty_latent, video, vae):
+    def execute(cls, positive, negative, empty_latent, video, vae, source_fps=None):
         target, audio, length, fps = _media_target(empty_latent, positive, negative)
         height, width = (size * _VIDEO_SPATIAL_FACTOR for size in target.shape[3:])
-        frames = _video_frames(video, length, fps, width, height)
+        frames = _video_frames(video, source_fps, length, fps, width, height)
         encoded = vae.encode(frames)
         if encoded.shape != target.shape:
             raise ValueError("Use the HunyuanVideo VAE to encode the source video.")
