@@ -4,7 +4,9 @@ import inspect
 import json
 import sys
 import unittest
+from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import torch
@@ -13,8 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT.parents[1]), str(ROOT.parent)]
 
 import comfy.memory_management
+import comfy.model_patcher
 import comfy.ops
+import comfy.samplers
 import comfy.utils
+from comfy_api.latest import InputImpl, Types
 
 extension = importlib.import_module(ROOT.name)
 nodes = extension.nodes_k6
@@ -26,8 +31,8 @@ class VideoVAE:
 
     def encode(self, pixels):
         frames, h, w, channels = pixels.shape
-        assert frames == 1 and channels == 3
-        return pixels.mean().expand(1, 16, 1, h // 8, w // 8)
+        assert frames % 4 == 1 and channels == 3
+        return pixels.mean().expand(1, 16, frames // 4 + 1, h // 8, w // 8)
 
 
 class TestKandinsky6(unittest.TestCase):
@@ -127,28 +132,132 @@ class TestKandinsky6(unittest.TestCase):
         self.assertEqual(audio.shape, (2, 17, 40))
         torch.testing.assert_close(comfy.utils.reshape_mask(am, audio.shape), 1 - audio)
 
-    def test_reference_positions_and_crop(self):
-        # Capture the actual rotary matrices used by the first AV block.
-        with patch.object(comfy.memory_management, "aimdo_enabled", False):
-            model = extension.model.Kandinsky6NativeAVDiT(
-                model_dim=32,
-                model_dim_a=32,
-                time_dim=32,
-                time_dim_a=32,
-                ff_dim=64,
-                ff_dim_a=64,
-                in_text_dim=32,
-                in_text_dim2=32,
-                axes_dims=(8, 4, 4),
-                head_dim_a=16,
-                num_text_blocks=1,
-                num_visual_blocks=1,
-                dtype=torch.float32,
-                device="cpu",
-                operations=comfy.ops.disable_weight_init,
+    def test_audio_to_video_trim_pad_and_mono(self):
+        empty = nodes.VJumpKungKandinsky6EmptyLatent.execute(40, 32, 9, 1)[0]
+        vae = SimpleNamespace(encode=lambda x: x[:, 1023::1024].expand(-1, -1, 40))
+        node = nodes.VJumpKungKandinsky6AudioToVideo
+        audio = {"waveform": torch.ones(1, 2, 16000), "sample_rate": 44100}
+        audio["waveform"][:, 1] = 0
+        pos, neg, latent, source = node.execute(self.cond, self.cond, empty, audio, vae)
+        self.assertEqual(pos[0][1]["k6_held"], "audio")
+        self.assertEqual(neg[0][1]["k6_held"], "audio")
+        self.assertNotIn("k6_held", self.cond[0][1])
+        self.assertEqual(source["waveform"].shape, (1, 1, 16538))
+        self.assertTrue((source["waveform"][..., :16000] == 0.5).all())
+        self.assertFalse(source["waveform"][..., 16000:].any())
+        self.assertFalse(latent["noise_mask"].unbind()[1].any())
+        self.assertEqual(latent["samples"].unbind()[1].shape, (1, 16, 40))
+        audio["waveform"] = torch.ones(1, 2, 18000)
+        trimmed = node.execute(self.cond, self.cond, empty, audio, vae)[3]
+        self.assertEqual(trimmed["waveform"].shape[-1], 16538)
+        audio["waveform"] = torch.zeros(1, 1, 12000)
+        with self.assertRaisesRegex(ValueError, "too short"):
+            node.execute(self.cond, self.cond, empty, audio, vae)
+
+    def test_video_to_audio_frames_and_length(self):
+        empty = nodes.VJumpKungKandinsky6EmptyLatent.execute(40, 32, 9, 1)[0]
+        images = torch.arange(6).float().view(-1, 1, 1, 1).expand(-1, 16, 20, 3) / 5
+        node = nodes.VJumpKungKandinsky6VideoToAudio
+
+        def run(frames):
+            clip = InputImpl.VideoFromComponents(
+                Types.VideoComponents(images=frames, frame_rate=Fraction(12))
             )
+            return node.execute(self.cond, self.cond, empty, clip, VideoVAE())
+
+        pos, neg, latent, frames = run(images)
+        self.assertEqual(pos[0][1]["k6_held"], "video")
+        self.assertEqual(neg[0][1]["k6_held"], "video")
+        self.assertEqual(frames.shape, (9, 32, 40, 3))
+        torch.testing.assert_close(
+            frames[:, 0, 0, 0], torch.tensor([0, 1, 1, 2, 2, 3, 3, 4, 4]) / 5
+        )
+        self.assertFalse(latent["noise_mask"].unbind()[0].any())
+        with self.assertRaisesRegex(ValueError, "too short"):
+            run(images[:3])
+
+    def tiny_model(self):
+        with patch.object(comfy.memory_management, "aimdo_enabled", False):
+            config = extension.loaders.Kandinsky6Config(
+                dict(
+                    model_dim=32,
+                    model_dim_a=32,
+                    time_dim=32,
+                    time_dim_a=32,
+                    ff_dim=64,
+                    ff_dim_a=64,
+                    in_text_dim=32,
+                    in_text_dim2=32,
+                    axes_dims=(8, 4, 4),
+                    head_dim_a=16,
+                    num_text_blocks=1,
+                    num_visual_blocks=1,
+                    dtype=torch.float32,
+                )
+            )
+            config.custom_operations = comfy.ops.disable_weight_init
+            model = config.get_model({}, device=torch.device("cpu"))
         for param in model.parameters():
             torch.nn.init.normal_(param, std=0.02)
+        return model
+
+    def test_media_is_clean_at_time_zero_for_both_samplers(self):
+        model = self.tiny_model()
+        cpu = torch.device("cpu")
+        patcher = comfy.model_patcher.ModelPatcher(
+            model, load_device=cpu, offload_device=cpu
+        )
+        empty = nodes.VJumpKungKandinsky6EmptyLatent.execute(40, 32, 9, 1)[0]
+        for held, index in (("video", 0), ("audio", 1)):
+            video, audio = empty["samples"].unbind()
+            pos, neg, latent, _ = nodes._media_output(
+                self.cond,
+                self.cond,
+                empty,
+                torch.rand_like(video),
+                torch.rand_like(audio),
+                held,
+                None,
+            )
+            streams = latent["samples"].unbind()
+            clean = model.process_latent_in(latent["samples"]).unbind()[index]
+            noise = comfy.nested_tensor.NestedTensor(
+                tuple(torch.randn_like(t) for t in streams)
+            )
+            for guider in (
+                nodes.PiFlowGuider(patcher),
+                comfy.samplers.CFGGuider(patcher),
+            ):
+                if isinstance(guider, nodes.PiFlowGuider):
+                    guider.set_conds(pos)
+                else:
+                    guider.set_conds(pos, neg)
+                    guider.set_cfg(5.0)
+                dit = model.diffusion_model
+                with patch.object(dit, "_forward_av", wraps=dit._forward_av) as forward:
+                    result = guider.sample(
+                        noise,
+                        latent["samples"],
+                        comfy.samplers.sampler_object("euler"),
+                        torch.tensor([1.0, 0.5, 0.0]),
+                        denoise_mask=latent["noise_mask"],
+                        disable_pbar=True,
+                        seed=1,
+                    ).unbind()
+                self.assertGreaterEqual(forward.call_count, 2)
+                for call in forward.call_args_list:
+                    actual = call.args[index]
+                    if index == 0:
+                        actual = actual[:, :16]
+                    torch.testing.assert_close(actual, clean.expand_as(actual))
+                    self.assertFalse(call.args[2 + index].any())
+                    self.assertTrue((call.args[3 - index] > 0).all())
+                torch.testing.assert_close(result[index], streams[index])
+                self.assertTrue(result[1 - index].isfinite().all())
+
+    def test_reference_positions_and_crop(self):
+        # Capture the actual rotary matrices used by the first AV block.
+        model = self.tiny_model().diffusion_model
         positive, _, latent = self.frames(self.start, self.end)
         video, audio = latent["samples"].unbind()
         seen = {}
