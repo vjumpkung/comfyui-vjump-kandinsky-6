@@ -42,6 +42,18 @@ class Kandinsky6Model(comfy.model_base.Kandinsky5):
         out = super().extra_conds(**kwargs)
         if kwargs.get("latent_shapes") is not None:
             out["latent_shapes"] = comfy.conds.CONDConstant(kwargs["latent_shapes"])
+        held = kwargs.get("k6_held")
+        if held:
+            if kwargs.get("denoise_mask") is None:
+                raise ValueError(
+                    "Connect the matching Kandinsky 6 media latent to the sampler."
+                )
+            video, audio = comfy.utils.unpack_latents(
+                kwargs["latent_image"], kwargs["latent_shapes"]
+            )
+            out[f"k6_clean_{held}"] = comfy.conds.CONDRegular(
+                video if held == "video" else audio
+            )
         if kwargs.get("k6_reference") is not None:
             out["k6_reference"] = comfy.conds.CONDRegular(
                 self.latent_format.process_in(kwargs["k6_reference"])

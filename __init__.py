@@ -1,5 +1,6 @@
 from comfy_api.latest import ComfyExtension
 
+from .image_sr import register_flash
 from .loaders import (
     VJumpKungKandinsky6AudioVAELoader,
     VJumpKungKandinsky6DualCLIPLoader,
@@ -8,14 +9,20 @@ from .loaders import (
 from .nodes_k6 import (
     VJumpKungKandinsky6AddGuide,
     VJumpKungKandinsky6AddLatentGuide,
+    VJumpKungKandinsky6AudioToVideo,
     VJumpKungKandinsky6EmptyLatent,
     VJumpKungKandinsky6ImageToVideoAudio,
     VJumpKungKandinsky6PiFlowGuider,
     VJumpKungKandinsky6SetAudio,
+    VJumpKungKandinsky6VideoToAudio,
 )
+from .video_sr import NODE_CLASSES as VIDEO_SR_NODES
 
 
 class VJumpKungKandinsky6Extension(ComfyExtension):
+    async def on_load(self):
+        register_flash()
+
     async def get_node_list(self):
         return [
             VJumpKungKandinsky6ModelLoader,
@@ -26,7 +33,10 @@ class VJumpKungKandinsky6Extension(ComfyExtension):
             VJumpKungKandinsky6AddGuide,
             VJumpKungKandinsky6AddLatentGuide,
             VJumpKungKandinsky6SetAudio,
+            VJumpKungKandinsky6AudioToVideo,
+            VJumpKungKandinsky6VideoToAudio,
             VJumpKungKandinsky6PiFlowGuider,
+            *VIDEO_SR_NODES,
         ]
 
 

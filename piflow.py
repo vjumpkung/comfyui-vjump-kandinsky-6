@@ -121,6 +121,7 @@ def rollout(
     video_clean=None,
     audio_mask=None,
     audio_clean=None,
+    held=None,
 ):
     """Run the PiFlow segments; one DiT evaluation per segment.
 
@@ -141,6 +142,15 @@ def rollout(
     options = dict(transformer_options or {})
     video_noise = video
     audio_noise = audio
+    fixed_video = fixed_audio = None
+    if held == "video":
+        video = video_clean
+        fixed_video = video.to(dtype)
+    elif held == "audio":
+        audio = audio_clean
+        fixed_audio = audio.to(dtype)
+    if held:
+        video_mask = audio_mask = None
 
     for index in range(steps):
         mm.throw_exception_if_processing_interrupted()
@@ -172,13 +182,18 @@ def rollout(
             ) * (1 - audio_mask)
 
         v_out, a_out = dit(
-            [video.to(dtype), audio.to(dtype)],
+            [
+                video.to(dtype) if fixed_video is None else fixed_video,
+                audio.to(dtype) if fixed_audio is None else fixed_audio,
+            ],
             sigma_src * 1000.0,
             context=context,
             y=pooled,
             k6_reference=reference,
             transformer_options=options,
             collapse_grids=False,
+            k6_clean_video=fixed_video,
+            k6_clean_audio=fixed_audio,
         )
         video_grid = v_out.reshape(batch, n_grid, video.shape[1], *video.shape[2:])
         audio_grid = a_out.reshape(
@@ -187,7 +202,14 @@ def rollout(
 
         updated = []
         x0_streams = []
-        for state, grid in ((video, video_grid), (audio, audio_grid)):
+        for stream, state, grid in (
+            ("video", video, video_grid),
+            ("audio", audio, audio_grid),
+        ):
+            if stream == held:
+                updated.append(state)
+                x0_streams.append(state)
+                continue
             sigma = sigma_src.reshape(batch, *((state.ndim - 1) * [1]))
             policy = DXPolicy(grid, state, sigma, segment, shift=shift, eps=eps)
             result, _ = policy_rollout_fm(

@@ -2,15 +2,17 @@
 
 import math
 
+import av
 import torch
 from tqdm.auto import tqdm
 
+import comfy.audio
 import comfy.model_management as mm
 import comfy.nested_tensor
 import comfy.samplers
 import comfy.utils
 import node_helpers
-from comfy_api.latest import io
+from comfy_api.latest import InputImpl, io
 
 from . import piflow
 from .core_contract import (
@@ -469,6 +471,183 @@ class VJumpKungKandinsky6SetAudio(io.ComfyNode):
         return io.NodeOutput(out)
 
 
+def _media_target(empty_latent, positive, negative):
+    _validate_joint_latent(empty_latent)
+    video, audio = _joint_streams(empty_latent)
+    if video.shape[0] != 1 or len(positive) != 1 or len(negative) != 1:
+        raise ValueError(
+            "Kandinsky 6 media conditioning needs one clip and one prompt."
+        )
+    if empty_latent.get("noise_mask") is not None or any(
+        "k6_reference" in metadata or "k6_held" in metadata
+        for _, metadata in (*positive, *negative)
+    ):
+        raise ValueError(
+            "Use one audio or video source without image or latent guides."
+        )
+    length = (video.shape[2] - 1) * _VIDEO_TEMPORAL_FACTOR + 1
+    return video, audio, length, empty_latent["frame_rate"]
+
+
+def _media_output(positive, negative, empty_latent, video, audio, held, source):
+    # The mask preserves the source in KSampler's output. The model also needs
+    # the clean source at t=0, including on the very first evaluation.
+    mask = comfy.nested_tensor.NestedTensor(
+        (
+            video.new_full((1, 1, video.shape[2], 1, 1), float(held != "video")),
+            audio.new_full((1, audio.shape[1], 1), float(held != "audio")),
+        )
+    )
+    latent = dict(
+        empty_latent,
+        samples=comfy.nested_tensor.NestedTensor((video, audio)),
+        noise_mask=mask,
+    )
+    values = {"k6_held": held}
+    return io.NodeOutput(
+        node_helpers.conditioning_set_values(positive, values),
+        node_helpers.conditioning_set_values(negative, values),
+        latent,
+        source,
+    )
+
+
+class VJumpKungKandinsky6AudioToVideo(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="VJumpKungKandinsky6AudioToVideo",
+            display_name="VJUMPKUNG Kandinsky 6 Audio to Video",
+            category="VJUMPKUNG/Kandinsky 6",
+            description="Generate video from text and a fixed soundtrack. Use an encoder-capable K6 audio VAE and connect source_audio to Create Video.",
+            search_aliases=["A2V"],
+            inputs=[
+                io.Conditioning.Input("positive"),
+                io.Conditioning.Input("negative"),
+                io.Latent.Input("empty_latent"),
+                io.Audio.Input("audio"),
+                io.Vae.Input("audio_vae"),
+            ],
+            outputs=[
+                io.Conditioning.Output(display_name="positive"),
+                io.Conditioning.Output(display_name="negative"),
+                io.Latent.Output(display_name="joint_latent"),
+                io.Audio.Output(display_name="source_audio"),
+            ],
+        )
+
+    @classmethod
+    def execute(cls, positive, negative, empty_latent, audio, audio_vae):
+        video, _, length, fps = _media_target(empty_latent, positive, negative)
+        if audio is None or audio["waveform"].shape[0] != 1:
+            raise ValueError("Connect a single audio clip.")
+        count = round(length / fps * _AUDIO_SAMPLE_RATE)
+        waveform = comfy.audio.resample(
+            audio["waveform"].mean(dim=1, keepdim=True),
+            audio["sample_rate"],
+            _AUDIO_SAMPLE_RATE,
+        )
+        missing = count - waveform.shape[-1]
+        if missing > math.ceil(_AUDIO_SAMPLE_RATE / fps):
+            raise ValueError(
+                f"Audio is too short. Supply {length / fps:.3f} seconds or reduce length."
+            )
+        waveform = torch.nn.functional.pad(waveform, (0, missing))
+        encoded = audio_vae.encode(waveform.movedim(1, -1))
+        if encoded.ndim != 3 or encoded.shape[-1] != _AUDIO_CHANNELS:
+            raise ValueError("Use the Kandinsky 6 audio VAE with its encoder.")
+        source = {"waveform": waveform, "sample_rate": _AUDIO_SAMPLE_RATE}
+        return _media_output(
+            positive, negative, empty_latent, video, encoded, "audio", source
+        )
+
+
+def _video_frames(video, length, fps, width, height):
+    if (
+        isinstance(video, InputImpl.VideoFromFile)
+        and video.get_active_trim_window() == (0.0, 0.0)
+        and video.get_active_crop_rect() is None
+    ):
+        # Sample by presentation time and stop decoding once the clip is full.
+        frames = []
+        with av.open(video.get_stream_source()) as container:
+            if not container.streams.video:
+                raise ValueError("The source file has no video stream.")
+            stream = container.streams.video[0]
+            rate = float(stream.average_rate or fps)
+            for index, frame in enumerate(container.decode(video=0)):
+                timestamp = frame.time if frame.time is not None else index / rate
+                if index == 0:
+                    first = timestamp
+                elapsed = timestamp - first
+                if len(frames) / fps <= elapsed + 1e-6:
+                    rgb = frame.reformat(width=width, height=height, format="rgb24")
+                    image = torch.from_numpy(rgb.to_ndarray())
+                    while len(frames) < length and len(frames) / fps <= elapsed + 1e-6:
+                        frames.append(image)
+                if len(frames) == length:
+                    break
+        if frames and (length - 1) / fps < elapsed + 1 / rate + 1e-6:
+            frames.extend([frames[-1]] * (length - len(frames)))
+            return torch.stack(frames).float().div_(255)
+    else:
+        components = video.get_components()
+        images = components.images
+        rate = float(components.frame_rate)
+        if images.shape[0] and (length - 1) / fps < images.shape[0] / rate + 1e-6:
+            indices = [
+                min(math.ceil(i * rate / fps - 1e-6), images.shape[0] - 1)
+                for i in range(length)
+            ]
+            return comfy.utils.common_upscale(
+                images[indices, :, :, :3].movedim(-1, 1),
+                width,
+                height,
+                "bilinear",
+                "disabled",
+            ).movedim(1, -1)
+    raise ValueError(
+        f"Video is too short. Supply {length} frames at {fps:g} fps or reduce length."
+    )
+
+
+class VJumpKungKandinsky6VideoToAudio(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="VJumpKungKandinsky6VideoToAudio",
+            display_name="VJUMPKUNG Kandinsky 6 Video to Audio",
+            category="VJUMPKUNG/Kandinsky 6",
+            description="Generate audio for a video sampled at the latent's frame rate and resolution. Connect source_frames to Create Video.",
+            search_aliases=["V2A"],
+            inputs=[
+                io.Conditioning.Input("positive"),
+                io.Conditioning.Input("negative"),
+                io.Latent.Input("empty_latent"),
+                io.Video.Input("video"),
+                io.Vae.Input("vae"),
+            ],
+            outputs=[
+                io.Conditioning.Output(display_name="positive"),
+                io.Conditioning.Output(display_name="negative"),
+                io.Latent.Output(display_name="joint_latent"),
+                io.Image.Output(display_name="source_frames"),
+            ],
+        )
+
+    @classmethod
+    def execute(cls, positive, negative, empty_latent, video, vae):
+        target, audio, length, fps = _media_target(empty_latent, positive, negative)
+        height, width = (size * _VIDEO_SPATIAL_FACTOR for size in target.shape[3:])
+        frames = _video_frames(video, length, fps, width, height)
+        encoded = vae.encode(frames)
+        if encoded.shape != target.shape:
+            raise ValueError("Use the HunyuanVideo VAE to encode the source video.")
+        return _media_output(
+            positive, negative, empty_latent, encoded, audio, "video", frames
+        )
+
+
 class PiFlowGuider(comfy.samplers.CFGGuider):
     """Runs the vendor PiFlow schedule on a distilled Kandinsky 6 checkpoint.
 
@@ -515,6 +694,11 @@ class PiFlowGuider(comfy.samplers.CFGGuider):
             )
 
         cond = self.conds["positive"][0]
+        held = cond.get("k6_held")
+        if held and denoise_mask is None:
+            raise ValueError(
+                "Connect the matching Kandinsky 6 media latent to the sampler."
+            )
         dtype = self.inner_model.get_dtype_inference()
         context = mm.cast_to_device(cond["cross_attn"], device, dtype)
         pooled = mm.cast_to_device(cond["pooled_output"], device, dtype)
@@ -572,6 +756,7 @@ class PiFlowGuider(comfy.samplers.CFGGuider):
                 video_clean=video_clean,
                 audio_mask=audio_mask,
                 audio_clean=audio_clean,
+                held=held,
             )
         samples, _ = comfy.utils.pack_latents((video, audio))
         return self.inner_model.process_latent_out(samples.to(torch.float32))

@@ -528,17 +528,25 @@ class Kandinsky6NativeAVDiT(nn.Module):
         return list(self._forward(streams, timestep, *args, **kwargs))
 
     def _forward_av(
-        self, x_V, x_A, timestep, context, pooled, ref_frames, transformer_options
+        self,
+        x_V,
+        x_A,
+        video_time,
+        audio_time,
+        context,
+        pooled,
+        ref_frames,
+        transformer_options,
     ):
         dtype = x_V.dtype
         patches_replace = transformer_options.get("patches_replace", {})
         blocks_replace = patches_replace.get("dit", {})
 
         tev = self.video_time_embeddings(
-            timestep, dtype
+            video_time, dtype
         ) + self.video_pooled_text_embeddings(pooled)
         tea = self.audio_time_embeddings(
-            timestep, dtype
+            audio_time, dtype
         ) + self.audio_pooled_text_embeddings(pooled)
 
         _, _, t_len, h, w = x_V.shape
@@ -667,6 +675,8 @@ class Kandinsky6NativeAVDiT(nn.Module):
         transformer_options=None,
         k6_reference=None,
         collapse_grids=True,
+        k6_clean_video=None,
+        k6_clean_audio=None,
         **kwargs,
     ):
         if not isinstance(x, (list, tuple)) or len(x) != 2:
@@ -689,6 +699,22 @@ class Kandinsky6NativeAVDiT(nn.Module):
             raise ValueError("Kandinsky 6 video and audio batch sizes must match.")
         if y is None:
             raise ValueError("Kandinsky 6 requires CLIP-L pooled conditioning.")
+
+        video_time = audio_time = timestep
+        if k6_clean_video is not None or k6_clean_audio is not None:
+            if (
+                k6_reference is not None
+                or (transformer_options or {}).get("easycache") is not None
+            ):
+                raise ValueError(
+                    "Remove image references and EasyCache for audio or video conditioning."
+                )
+            if k6_clean_video is not None:
+                video = k6_clean_video
+                video_time = torch.zeros_like(timestep)
+            else:
+                audio = k6_clean_audio
+                audio_time = torch.zeros_like(timestep)
 
         # For I2VA the clean reference frames are appended as a tail inside
         # the model and cropped from the output, so the sampler only ever
@@ -721,7 +747,8 @@ class Kandinsky6NativeAVDiT(nn.Module):
         v_out, a_out = self._forward_av(
             video_input,
             audio,
-            timestep,
+            video_time,
+            audio_time,
             context,
             y,
             ref_frames,
