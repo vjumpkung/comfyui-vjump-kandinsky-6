@@ -25,17 +25,19 @@ Set **Scale** to 1 for enhancement, 2 or 4 for enlargement. Start with creativit
 
 ## VideoSR 2.0
 
-Open [VideoSR 2×](example_workflows/Kandinsky%206%20VideoSR%202x.json) and select a video. Download three [single-file checkpoints](https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI/tree/main) with embedded settings. Keep the filenames and subfolders. The original Diffusers bundle can also be repackaged with the [conversion scripts](https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR/tree/a5ab693585df5d53686057f3edf5aae8bcbe66a1/tools).
+Open [VideoSR 2×](example_workflows/Kandinsky%206%20VideoSR%202x.json) and select a video. Pick one diffusion model, one VAE and one latent upscaler from either set of single-file weights. The loaders read the settings embedded in the files and fall back to the released VideoSR 2.0 settings when a file has none.
 
-| Under `models/`                       | File                                                                                                                               |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `diffusion_models/kandinsky-sr/`      | `kandinsky6_vsr_2.0_distilled2steps_bf16.safetensors`                                                                              |
-| `vae/kandinsky-sr/`                   | `kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors`                                                                                     |
-| `latent_upscale_models/kandinsky-sr/` | `kandinsky6_sr_latent_upscaler_x2_bf16.safetensors` for 2× or 2.25×, or `kandinsky6_sr_latent_upscaler_x4_bf16.safetensors` for 4× |
+| Under `models/`          | [PedroMarinhoDev/Kandinsky-SR-ComfyUI](https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI/tree/main) (keep the subfolder) | [WAS/was-node-suite-weights](https://huggingface.co/WAS/was-node-suite-weights/tree/main/models/kandinsky6) (any subfolder)                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `diffusion_models/`      | `kandinsky-sr/kandinsky6_vsr_2.0_distilled2steps_bf16.safetensors` or `..._int8_convrot.safetensors`                               | `kandinsky6_vsr2_int8_convrot.safetensors`, `kandinsky6_vsr2_w6a8.safetensors` or `kandinsky6_vsr2_w4a8.safetensors`                                       |
+| `vae/`                   | `kandinsky-sr/kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors`                                                                        | `kandinsky6_vsr_kvae_bf16.safetensors`                                                                                                                     |
+| `latent_upscale_models/` | `kandinsky-sr/kandinsky6_sr_latent_upscaler_x2_bf16.safetensors` or `..._x4_bf16.safetensors`                                      | `kandinsky6_vsr_latent_upscaler_x2.safetensors` or `kandinsky6_vsr_latent_upscaler_x4.safetensors`                                                         |
 
-The sampler streams files in windows with no fixed total frame limit. Reduce **window_frames** from 121 to lower peak memory. **overlap_frames** sets the crossfade length, initially 9 frames. Keep it smaller than the window. A stride of `window_frames - overlap_frames` divisible by 4 aligns the latent noise across windows. **tile_overlap** controls spatial blending separately. The 2.25× route rounds the intermediate resolution to the KVAE stride.
+Use the x2 upscaler for 2× or 2.25× and the x4 upscaler for 4×. WAS repackaged the same Kandinsky Lab weights. Its W6A8 (1.7 GiB) and W4A8 (1.5 GiB) transformers are the smaller options next to the 3.0 GiB bf16 file. The example workflow selects the PedroMarinhoDev files. The original Diffusers bundle can also be repackaged with the [conversion scripts](https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR/tree/a5ab693585df5d53686057f3edf5aae8bcbe66a1/tools).
 
-Use a constant-frame-rate source for accurate timing. The sampler writes a temporary H.264 MP4 at the source rate with AAC stereo when audio is present. Allow disk space for the clip and connect **Save Video** to keep the result. This port uses dense attention on one device.
+The workflow pads the frames to a multiple of 16, encodes them with **Load VideoSR VAE**, enlarges the latent with **Latent Upscale** and denoises it with Sampler Custom. **VideoSR Sampling** supplies the sampler and the two-step sigmas. It denoises windows of **window_frames** (121 by default) that share **overlap_frames** (9) frames, and blends spatial tiles by **tile_overlap**. Lower **window_frames** to reduce VRAM. Decode (Tiled) turns the result into frames, and Crop Image (Center) removes the padding. The 2.25× and 4× variants are described in the workflow note.
+
+The whole clip stays in memory while it runs, about 12 GB of RAM per 121 frames at 4K output. Trim long clips with the stock Trim Video node. Create Video reuses the source frame rate and audio, so use a constant-frame-rate source. The earlier VideoSR Loader and VideoSR Sampler nodes were removed. Rebuild saved graphs from the example.
 
 ## Kandinsky 6 generation weights
 
@@ -59,7 +61,7 @@ Use the same VJUMPKUNG loaders for the following files. Keep the original filena
 
 Both sources still require the **HunyuanVideo video VAE** from the weights table. The WAS and kabachuha decoder-only audio files share a filename. Put them in separate subfolders under `models/vae/` if you keep both. For a custom soundtrack, select the WAS file or kabachuha’s `_full` file. See the [WAS weight and licensing notice](https://huggingface.co/WAS/was-node-suite-weights/blob/main/models/kandinsky6/NOTICE.md).
 
-For the included PiFlow workflow, select a distilled transformer such as `kandinsky6_lite_distill_5s_w6a8.safetensors` and set audio scaling to `0.417`. The separate WAS VSR upscaling files are outside this generation workflow.
+For the included PiFlow workflow, select a distilled transformer such as `kandinsky6_lite_distill_5s_w6a8.safetensors` and set audio scaling to `0.417`. WAS also publishes the VideoSR files. See VideoSR 2.0.
 
 ComfyUI may report `clip missing: ['text_projection.weight']` for the mirrored CLIP-L file. K6 uses the unprojected pooled output, so this specific missing projection does not affect conditioning.
 
@@ -83,14 +85,14 @@ PiFlow uses only positive conditioning and takes the step count from the connect
 
 ## Verification
 
-Run `python -m unittest discover -s tests` from this folder with ComfyUI’s Python. Tests include clean media conditioning with both samplers, native ImageSR detection, Flash attention, VideoSR window joins and video/audio round trips. They use synthetic weights.
+Run `python -m unittest discover -s tests` from this folder with ComfyUI’s Python. Tests include clean media conditioning with both samplers, native ImageSR detection, Flash attention, VideoSR checkpoint loading, tiled sampling, VAE streaming and latent upscaling, and example workflow validity. They use synthetic weights.
 
-The published Lite and Pro checkpoint layouts were checked against the loaders using tensor shapes and quantization metadata. CUDA sampling was tested with small synthetic INT8 ConvRot and W6A8 models. Frame encoding and decoding used a local HunyuanVideo VAE. Full-weight generation quality remains unverified.
+The published Lite and Pro checkpoint layouts were checked against the loaders using tensor shapes and quantization metadata. CUDA sampling was tested with small synthetic INT8 ConvRot and W6A8 models. Frame encoding and decoding used a local HunyuanVideo VAE. VideoSR tensor names and shapes were checked against the published headers of both weight sets, and tiny INT8 ConvRot, W6A8 and W4A8 layers load and run. Full-weight generation quality remains unverified.
 
 ## Credits and source code
 
 - [Kandinsky ImageSR](https://github.com/kandinskylab/kandinsky-image-sr) provides the Flash architecture and inference reference. See [LICENSE-ImageSR](LICENSE-ImageSR).
-- The [Kandinsky VideoSR](https://github.com/kandinskylab/kandinsky-video-sr) port adapts [PedroMarinhoDev’s native implementation](https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR). See [VideoSR notices](video_sr/NOTICE) and [license](video_sr/LICENSE-MIT).
+- The [Kandinsky VideoSR](https://github.com/kandinskylab/kandinsky-video-sr) port adapts [PedroMarinhoDev’s native implementation](https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR). See [VideoSR notices](video_sr/NOTICE) and [license](video_sr/LICENSE-MIT). [WAS](https://huggingface.co/WAS/was-node-suite-weights) packaged the second set of VideoSR weights.
 
 - [kabachuha](https://github.com/kabachuha) authored [ComfyUI PR #16825](https://github.com/Comfy-Org/ComfyUI/pull/16825). This port uses [revision 898c842](https://github.com/Comfy-Org/ComfyUI/commit/898c84265f56dcf454d5fa180fbe5c8e5433bf02) for the transformer, checkpoint detection, PiFlow guider, guides, and audio integration.
 - [Kandinsky Lab](https://github.com/kandinskylab/kandinsky-6) provides the [reference pipeline](https://github.com/kandinskylab/kandinsky-6/tree/251bc991ed81a29be3f9c0e6ec4127eedaf8b8cc), [first/last frame transforms](https://github.com/kandinskylab/kandinsky-6/blob/251bc991ed81a29be3f9c0e6ec4127eedaf8b8cc/kandinsky/core/algo/visual_conditioning.py), [PiFlow math](https://github.com/kandinskylab/kandinsky-6/blob/main/kandinsky/core/algo/piflow_math.py), and [official ComfyUI extension](https://github.com/kandinskylab/kandinsky-6/tree/main/comfyui).
