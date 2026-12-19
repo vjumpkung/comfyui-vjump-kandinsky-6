@@ -1,8 +1,8 @@
 {
   "id": "dfe1cd3a-0dde-4ffa-a67e-c114d0d66b4d",
   "revision": 0,
-  "last_node_id": 111,
-  "last_link_id": 19,
+  "last_node_id": 112,
+  "last_link_id": 21,
   "nodes": [
     {
       "id": 72,
@@ -276,11 +276,68 @@
       }
     },
     {
+      "id": 112,
+      "type": "GetVideoComponents",
+      "pos": [
+        1030,
+        650
+      ],
+      "size": [
+        270,
+        130
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            20
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": []
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": [
+            21
+          ]
+        },
+        {
+          "name": "bit_depth",
+          "type": "COMBO",
+          "links": []
+        },
+        {
+          "name": "color_space",
+          "type": "COMBO",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetVideoComponents",
+        "cnr_id": "comfy-core"
+      }
+    },
+    {
       "id": 110,
       "type": "VJumpKungKandinsky6VideoToAudio",
       "size": [
         420,
-        150
+        180
       ],
       "inputs": [
         {
@@ -300,13 +357,21 @@
         },
         {
           "name": "video",
-          "type": "VIDEO",
-          "link": 7
+          "type": "IMAGE",
+          "link": 20
         },
         {
           "name": "vae",
           "type": "VAE",
           "link": 8
+        },
+        {
+          "name": "source_fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "source_fps"
+          },
+          "link": 21
         }
       ],
       "outputs": [
@@ -337,13 +402,15 @@
           ]
         }
       ],
-      "widgets_values": [],
+      "widgets_values": [
+        24
+      ],
       "pos": [
         1030,
         360
       ],
       "flags": {},
-      "order": 7,
+      "order": 8,
       "mode": 0,
       "properties": {
         "Node name for S&R": "VJumpKungKandinsky6VideoToAudio",
@@ -362,7 +429,7 @@
         58
       ],
       "flags": {},
-      "order": 8,
+      "order": 9,
       "mode": 0,
       "properties": {
         "Node name for S&R": "VJumpKungKandinsky6PiFlowGuider",
@@ -402,7 +469,7 @@
         82
       ],
       "flags": {},
-      "order": 9,
+      "order": 10,
       "mode": 0,
       "properties": {
         "Node name for S&R": "RandomNoise",
@@ -435,7 +502,7 @@
         58
       ],
       "flags": {},
-      "order": 10,
+      "order": 11,
       "mode": 0,
       "properties": {
         "Node name for S&R": "KSamplerSelect",
@@ -467,7 +534,7 @@
         106
       ],
       "flags": {},
-      "order": 11,
+      "order": 12,
       "mode": 0,
       "properties": {
         "Node name for S&R": "BasicScheduler",
@@ -507,7 +574,7 @@
         326
       ],
       "flags": {},
-      "order": 12,
+      "order": 13,
       "mode": 0,
       "properties": {
         "Node name for S&R": "SamplerCustomAdvanced",
@@ -568,7 +635,7 @@
         46
       ],
       "flags": {},
-      "order": 13,
+      "order": 14,
       "mode": 0,
       "properties": {
         "Node name for S&R": "VAEDecodeAudio",
@@ -608,7 +675,7 @@
         174
       ],
       "flags": {},
-      "order": 14,
+      "order": 15,
       "mode": 0,
       "properties": {
         "Node name for S&R": "CreateVideo",
@@ -656,7 +723,7 @@
         490
       ],
       "flags": {},
-      "order": 15,
+      "order": 16,
       "mode": 0,
       "properties": {
         "Node name for S&R": "SaveVideo",
@@ -695,7 +762,7 @@
         520
       ],
       "flags": {},
-      "order": 16,
+      "order": 17,
       "mode": 0,
       "inputs": [],
       "outputs": [],
@@ -761,8 +828,8 @@
       7,
       109,
       0,
-      110,
-      3,
+      112,
+      0,
       "VIDEO"
     ],
     [
@@ -860,6 +927,22 @@
       91,
       0,
       "VIDEO"
+    ],
+    [
+      20,
+      112,
+      0,
+      110,
+      3,
+      "IMAGE"
+    ],
+    [
+      21,
+      112,
+      2,
+      110,
+      5,
+      "FLOAT"
     ]
   ],
   "groups": [],
