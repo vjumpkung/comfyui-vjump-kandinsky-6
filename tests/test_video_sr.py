@@ -715,14 +715,18 @@ class TestExampleWorkflows(unittest.TestCase):
                 if isinstance(values, dict):
                     values = list(values.values())
                 files = [
-                    v for v in values if isinstance(v, str) and v.endswith(".safetensors")
+                    v
+                    for v in values
+                    if isinstance(v, str) and v.endswith(".safetensors")
                 ]
                 models = node["properties"].get("models", [])
                 with self.subTest(workflow=name, node=node["id"]):
                     self.assertEqual([m["name"] for m in models], files)
                     for model in models:
                         self.assertNotIn("/", model["name"])
-                        self.assertTrue(model["url"].startswith("https://huggingface.co/"))
+                        self.assertTrue(
+                            model["url"].startswith("https://huggingface.co/")
+                        )
                         self.assertIn("/resolve/", model["url"])
                         self.assertTrue(model["url"].endswith("/" + model["name"]))
                         self.assertEqual(model["directory"], directories[node["type"]])

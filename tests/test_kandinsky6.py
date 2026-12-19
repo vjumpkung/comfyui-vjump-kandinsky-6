@@ -4,7 +4,6 @@ import inspect
 import json
 import sys
 import unittest
-from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -19,7 +18,6 @@ import comfy.model_patcher
 import comfy.ops
 import comfy.samplers
 import comfy.utils
-from comfy_api.latest import InputImpl, Types
 
 extension = importlib.import_module(ROOT.name)
 nodes = extension.nodes_k6
@@ -160,10 +158,9 @@ class TestKandinsky6(unittest.TestCase):
         node = nodes.VJumpKungKandinsky6VideoToAudio
 
         def run(frames):
-            clip = InputImpl.VideoFromComponents(
-                Types.VideoComponents(images=frames, frame_rate=Fraction(12))
+            return node.execute(
+                self.cond, self.cond, empty, frames, VideoVAE(), source_fps=12
             )
-            return node.execute(self.cond, self.cond, empty, clip, VideoVAE())
 
         pos, neg, latent, frames = run(images)
         self.assertEqual(pos[0][1]["k6_held"], "video")
@@ -175,6 +172,24 @@ class TestKandinsky6(unittest.TestCase):
         self.assertFalse(latent["noise_mask"].unbind()[0].any())
         with self.assertRaisesRegex(ValueError, "too short"):
             run(images[:3])
+
+    def test_video_to_audio_image_batch(self):
+        node = nodes.VJumpKungKandinsky6VideoToAudio
+        self.assertEqual(node.GET_SCHEMA().inputs[3].io_type, "IMAGE")
+        images = torch.rand(10, 32, 40, 4)
+        for length in (1, 9):
+            empty = nodes.VJumpKungKandinsky6EmptyLatent.execute(40, 32, length, 1)[0]
+            _, _, latent, frames = node.execute(
+                self.cond,
+                self.cond,
+                empty,
+                images[:1] if length == 1 else images,
+                VideoVAE(),
+            )
+            torch.testing.assert_close(frames, images[:length, :, :, :3])
+            torch.testing.assert_close(
+                latent["samples"].unbind()[0], VideoVAE().encode(frames)
+            )
 
     def tiny_model(self):
         with patch.object(comfy.memory_management, "aimdo_enabled", False):
