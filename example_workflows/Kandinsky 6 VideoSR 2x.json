@@ -1,15 +1,15 @@
 {
-  "id": "1a788af5-2f08-4297-9428-5bec677fd4ec",
+  "id": "b1af7d6a-64c1-4834-872a-bdfaa124fed0",
   "revision": 0,
-  "last_node_id": 5,
-  "last_link_id": 3,
+  "last_node_id": 20,
+  "last_link_id": 27,
   "nodes": [
     {
       "id": 1,
       "type": "LoadVideo",
       "pos": [
-        40,
-        60
+        0,
+        0
       ],
       "size": [
         400,
@@ -58,182 +58,530 @@
     },
     {
       "id": 2,
-      "type": "VJumpKungKandinsky6VideoSRLoader",
+      "type": "GetVideoComponents",
       "pos": [
-        40,
-        540
+        460,
+        0
       ],
       "size": [
-        400,
-        190
+        270,
+        130
       ],
       "flags": {},
       "order": 1,
       "mode": 0,
       "inputs": [
         {
-          "localized_name": "dit",
-          "name": "dit",
-          "type": "COMBO",
-          "widget": {
-            "name": "dit"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "kvae",
-          "name": "kvae",
-          "type": "COMBO",
-          "widget": {
-            "name": "kvae"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "upscaler",
-          "name": "upscaler",
-          "type": "COMBO",
-          "widget": {
-            "name": "upscaler"
-          },
-          "link": null
+          "name": "video",
+          "type": "VIDEO",
+          "link": 1
         }
       ],
       "outputs": [
         {
-          "localized_name": "models",
-          "name": "models",
-          "type": "VJUMP_K6_VSR",
+          "name": "images",
+          "type": "IMAGE",
           "links": [
-            2
+            2,
+            3
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            26
+          ]
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": [
+            25
+          ]
+        },
+        {
+          "name": "bit_depth",
+          "type": "COMBO",
+          "links": []
+        },
+        {
+          "name": "color_space",
+          "type": "COMBO",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetVideoComponents"
+      }
+    },
+    {
+      "id": 3,
+      "type": "GetImageSize",
+      "pos": [
+        460,
+        210
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            19
+          ]
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            20
+          ]
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "links": [
+            18
           ]
         }
       ],
       "properties": {
-        "Node name for S&R": "VJumpKungKandinsky6VideoSRLoader"
-      },
-      "widgets_values": [
-        "kandinsky-sr/kandinsky6_vsr_2.0_distilled2steps_bf16.safetensors",
-        "kandinsky-sr/kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors",
-        "kandinsky-sr/kandinsky6_sr_latent_upscaler_x2_bf16.safetensors"
-      ]
+        "Node name for S&R": "GetImageSize"
+      }
     },
     {
-      "id": 3,
-      "type": "VJumpKungKandinsky6VideoSRSampler",
+      "id": 4,
+      "type": "PadImageNode",
       "pos": [
-        500,
-        60
+        800,
+        0
       ],
       "size": [
-        320,
-        330
+        270,
+        155
       ],
       "flags": {},
       "order": 3,
       "mode": 0,
       "inputs": [
         {
-          "localized_name": "models",
-          "name": "models",
-          "type": "VJUMP_K6_VSR",
-          "link": 2
-        },
-        {
-          "localized_name": "video",
-          "name": "video",
-          "shape": 7,
-          "type": "VIDEO",
-          "link": 1
-        },
-        {
-          "name": "scale",
-          "localized_name": "scale",
-          "type": "COMBO",
-          "widget": {
-            "name": "scale"
-          },
-          "link": null
-        },
-        {
-          "name": "seed",
-          "localized_name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null
-        },
-        {
-          "name": "window_frames",
-          "localized_name": "window_frames",
-          "type": "INT",
-          "widget": {
-            "name": "window_frames"
-          },
-          "link": null
-        },
-        {
-          "name": "overlap_frames",
-          "localized_name": "overlap_frames",
-          "type": "INT",
-          "widget": {
-            "name": "overlap_frames"
-          },
-          "link": null
-        },
-        {
-          "name": "tile_overlap",
-          "localized_name": "tile_overlap",
-          "type": "FLOAT",
-          "widget": {
-            "name": "tile_overlap"
-          },
-          "link": null
+          "name": "image",
+          "type": "IMAGE",
+          "link": 3
         }
       ],
       "outputs": [
         {
-          "localized_name": "VIDEO",
-          "name": "VIDEO",
-          "type": "VIDEO",
+          "name": "IMAGE",
+          "type": "IMAGE",
           "links": [
-            3
+            4
           ]
         }
       ],
       "properties": {
-        "Node name for S&R": "VJumpKungKandinsky6VideoSRSampler"
+        "Node name for S&R": "PadImageNode"
       },
       "widgets_values": [
-        "2x",
-        42,
-        "fixed",
-        121,
-        9,
-        0.2
+        "pad to multiple",
+        16,
+        "mirror image"
       ]
     },
     {
-      "id": 4,
-      "type": "SaveVideo",
+      "id": 5,
+      "type": "VAEEncode",
       "pos": [
-        880,
-        60
+        1140,
+        0
       ],
       "size": [
-        420,
-        420
+        255,
+        80
       ],
       "flags": {},
       "order": 4,
       "mode": 0,
       "inputs": [
         {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 6,
+      "type": "VJumpKungKandinsky6LatentUpscale",
+      "pos": [
+        1460,
+        0
+      ],
+      "size": [
+        300,
+        80
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "LATENT_UPSCALE_MODEL",
+          "link": 7
+        },
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6LatentUpscale"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 7,
+      "type": "SamplerCustom",
+      "pos": [
+        1830,
+        0
+      ],
+      "size": [
+        275,
+        275
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 8
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 10
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 11
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 12
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 13
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 14
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": [
+            15
+          ]
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SamplerCustom"
+      },
+      "widgets_values": [
+        true,
+        42,
+        "fixed",
+        1.0
+      ]
+    },
+    {
+      "id": 8,
+      "type": "VAEDecodeTiled",
+      "pos": [
+        2170,
+        0
+      ],
+      "size": [
+        270,
+        190
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 15
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            17
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecodeTiled"
+      },
+      "widgets_values": [
+        512,
+        64,
+        4096,
+        4
+      ]
+    },
+    {
+      "id": 9,
+      "type": "ImageFromBatch",
+      "pos": [
+        2500,
+        0
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 17
+        },
+        {
+          "name": "batch_index",
+          "type": "INT",
+          "widget": {
+            "name": "batch_index"
+          },
+          "link": null
+        },
+        {
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length"
+          },
+          "link": 18
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            21
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageFromBatch"
+      },
+      "widgets_values": [
+        0,
+        1
+      ],
+      "title": "Drop padded frames"
+    },
+    {
+      "id": 10,
+      "type": "CenterCropImages",
+      "pos": [
+        2830,
+        0
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 21
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 22
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            24
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CenterCropImages"
+      },
+      "widgets_values": [
+        512,
+        512
+      ],
+      "title": "Remove padding"
+    },
+    {
+      "id": 11,
+      "type": "CreateVideo",
+      "pos": [
+        3160,
+        0
+      ],
+      "size": [
+        270,
+        200
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 24
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 25
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "shape": 7,
+          "link": 26
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            27
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        24.0,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ]
+    },
+    {
+      "id": 12,
+      "type": "SaveVideo",
+      "pos": [
+        3490,
+        0
+      ],
+      "size": [
+        420,
+        420
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
           "localized_name": "video",
           "name": "video",
           "type": "VIDEO",
-          "link": 3
+          "link": 27
         },
         {
           "localized_name": "filename_prefix",
@@ -281,7 +629,9 @@
           "links": null
         }
       ],
-      "properties": {},
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
       "widgets_values": [
         "video/kandinsky_vsr",
         "auto",
@@ -290,24 +640,353 @@
       ]
     },
     {
-      "id": 5,
-      "type": "MarkdownNote",
+      "id": 13,
+      "type": "ComfyMathExpression",
       "pos": [
-        500,
-        540
+        800,
+        210
       ],
       "size": [
-        800,
-        270
+        270,
+        140
       ],
       "flags": {},
-      "order": 2,
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "label": "a",
+          "localized_name": "values.a",
+          "name": "values.a",
+          "type": "FLOAT,INT,BOOLEAN",
+          "link": 19
+        },
+        {
+          "label": "b",
+          "localized_name": "values.b",
+          "name": "values.b",
+          "shape": 7,
+          "type": "FLOAT,INT,BOOLEAN",
+          "link": null
+        },
+        {
+          "localized_name": "expression",
+          "name": "expression",
+          "type": "STRING",
+          "widget": {
+            "name": "expression"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": []
+        },
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            22
+          ]
+        },
+        {
+          "name": "BOOL",
+          "type": "BOOLEAN",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ComfyMathExpression"
+      },
+      "widgets_values": [
+        "a * 2"
+      ],
+      "title": "Output width"
+    },
+    {
+      "id": 14,
+      "type": "ComfyMathExpression",
+      "pos": [
+        800,
+        390
+      ],
+      "size": [
+        270,
+        140
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "label": "a",
+          "localized_name": "values.a",
+          "name": "values.a",
+          "type": "FLOAT,INT,BOOLEAN",
+          "link": 20
+        },
+        {
+          "label": "b",
+          "localized_name": "values.b",
+          "name": "values.b",
+          "shape": 7,
+          "type": "FLOAT,INT,BOOLEAN",
+          "link": null
+        },
+        {
+          "localized_name": "expression",
+          "name": "expression",
+          "type": "STRING",
+          "widget": {
+            "name": "expression"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": []
+        },
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            23
+          ]
+        },
+        {
+          "name": "BOOL",
+          "type": "BOOLEAN",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ComfyMathExpression"
+      },
+      "widgets_values": [
+        "a * 2"
+      ],
+      "title": "Output height"
+    },
+    {
+      "id": 15,
+      "type": "VJumpKungKandinsky6ModelLoader",
+      "pos": [
+        0,
+        -420
+      ],
+      "size": [
+        400,
+        110
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            8,
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6ModelLoader"
+      },
+      "widgets_values": [
+        "kandinsky-sr/kandinsky6_vsr_2.0_distilled2steps_bf16.safetensors"
+      ]
+    },
+    {
+      "id": 16,
+      "type": "VJumpKungKandinsky6VideoSRVAELoader",
+      "pos": [
+        460,
+        -420
+      ],
+      "size": [
+        400,
+        110
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            5,
+            16
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6VideoSRVAELoader"
+      },
+      "widgets_values": [
+        "kandinsky-sr/kandinsky_kvae_3d_2.0_t4s16_bf16.safetensors"
+      ]
+    },
+    {
+      "id": 17,
+      "type": "VJumpKungKandinsky6LatentUpscaleModelLoader",
+      "pos": [
+        920,
+        -420
+      ],
+      "size": [
+        400,
+        110
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT_UPSCALE_MODEL",
+          "type": "LATENT_UPSCALE_MODEL",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6LatentUpscaleModelLoader"
+      },
+      "widgets_values": [
+        "kandinsky-sr/kandinsky6_sr_latent_upscaler_x2_bf16.safetensors"
+      ]
+    },
+    {
+      "id": 18,
+      "type": "VJumpKungKandinsky6VideoSRSampling",
+      "pos": [
+        1380,
+        -420
+      ],
+      "size": [
+        330,
+        170
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 9
+        },
+        {
+          "name": "window_frames",
+          "type": "INT",
+          "widget": {
+            "name": "window_frames"
+          },
+          "link": null
+        },
+        {
+          "name": "overlap_frames",
+          "type": "INT",
+          "widget": {
+            "name": "overlap_frames"
+          },
+          "link": null
+        },
+        {
+          "name": "tile_overlap",
+          "type": "FLOAT",
+          "widget": {
+            "name": "tile_overlap"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            12
+          ]
+        },
+        {
+          "name": "SIGMAS",
+          "type": "SIGMAS",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VJumpKungKandinsky6VideoSRSampling"
+      },
+      "widgets_values": [
+        121,
+        9,
+        0.2
+      ]
+    },
+    {
+      "id": 19,
+      "type": "ConditioningEmpty",
+      "pos": [
+        1830,
+        -170
+      ],
+      "size": [
+        245,
+        55
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            10,
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ConditioningEmpty"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 20,
+      "type": "MarkdownNote",
+      "pos": [
+        0,
+        560
+      ],
+      "size": [
+        780,
+        450
+      ],
+      "flags": {},
+      "order": 19,
       "mode": 0,
       "inputs": [],
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "## Kandinsky VideoSR 2.0 · 2×\nSelect a source video and the three [single-file weights](https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI/tree/main). Keep their subfolders under ComfyUI/models.\n\n* **diffusion_models** — VideoSR distilled two-step DiT\n* **vae** — Kandinsky KVAE 3D\n* **latent_upscale_models** — x2 for 2× and 2.25×, x4 for 4×\n\nThe sampler processes 121 frames at a time and cross-fades 9 shared frames. Reduce window_frames for less VRAM. Keep overlap_frames smaller than the window. Tile overlap controls spatial seams. Select a source video with a constant frame rate."
+        "## Kandinsky VideoSR 2.0 \u2013 2\u00d7\nSelect a source video and the three [single-file weights](https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI/tree/main). Keep their subfolders under ComfyUI/models.\n\n* **diffusion_models** \u2013 VideoSR distilled two-step transformer\n* **vae** \u2013 Kandinsky KVAE 3D\n* **latent_upscale_models** \u2013 x2 for 2\u00d7 and 2.25\u00d7, x4 for 4\u00d7\n\nThe WAS weights load in the same three loaders: `kandinsky6_vsr2_w6a8` or `kandinsky6_vsr2_w4a8` (smaller transformers), `kandinsky6_vsr_kvae_bf16` and `kandinsky6_vsr_latent_upscaler_x2` or `_x4`.\n\nThe clip is padded to a multiple of 16, encoded, enlarged in latent space and denoised in overlapping windows. The sampling node sets the window, frame overlap and tile overlap. After decoding, the padding is cropped to the source size times the scale.\n\n**2.25\u00d7** Add Upscale Image By (bilinear, 1.125) before Get Image Size and keep the x2 upscaler.\n**4\u00d7** Load the x4 upscaler and change both Math Expression nodes to `a * 4`.\n\nThe whole clip stays in memory while it runs, about 12 GB of RAM per 121 frames at 4K output. Trim long clips with Trim Video. Use a source with a constant frame rate."
       ],
       "color": "#432",
       "bgcolor": "#653"
@@ -318,8 +997,8 @@
       1,
       1,
       0,
-      3,
-      1,
+      2,
+      0,
       "VIDEO"
     ],
     [
@@ -328,13 +1007,205 @@
       0,
       3,
       0,
-      "VJUMP_K6_VSR"
+      "IMAGE"
     ],
     [
       3,
-      3,
+      2,
       0,
       4,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      16,
+      0,
+      5,
+      1,
+      "VAE"
+    ],
+    [
+      6,
+      5,
+      0,
+      6,
+      1,
+      "LATENT"
+    ],
+    [
+      7,
+      17,
+      0,
+      6,
+      0,
+      "LATENT_UPSCALE_MODEL"
+    ],
+    [
+      8,
+      15,
+      0,
+      7,
+      0,
+      "MODEL"
+    ],
+    [
+      9,
+      15,
+      0,
+      18,
+      0,
+      "MODEL"
+    ],
+    [
+      10,
+      19,
+      0,
+      7,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      11,
+      19,
+      0,
+      7,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      12,
+      18,
+      0,
+      7,
+      3,
+      "SAMPLER"
+    ],
+    [
+      13,
+      18,
+      1,
+      7,
+      4,
+      "SIGMAS"
+    ],
+    [
+      14,
+      6,
+      0,
+      7,
+      5,
+      "LATENT"
+    ],
+    [
+      15,
+      7,
+      0,
+      8,
+      0,
+      "LATENT"
+    ],
+    [
+      16,
+      16,
+      0,
+      8,
+      1,
+      "VAE"
+    ],
+    [
+      17,
+      8,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      18,
+      3,
+      2,
+      9,
+      2,
+      "INT"
+    ],
+    [
+      19,
+      3,
+      0,
+      13,
+      0,
+      "INT"
+    ],
+    [
+      20,
+      3,
+      1,
+      14,
+      0,
+      "INT"
+    ],
+    [
+      21,
+      9,
+      0,
+      10,
+      0,
+      "IMAGE"
+    ],
+    [
+      22,
+      13,
+      1,
+      10,
+      1,
+      "INT"
+    ],
+    [
+      23,
+      14,
+      1,
+      10,
+      2,
+      "INT"
+    ],
+    [
+      24,
+      10,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      25,
+      2,
+      2,
+      11,
+      1,
+      "FLOAT"
+    ],
+    [
+      26,
+      2,
+      1,
+      11,
+      2,
+      "AUDIO"
+    ],
+    [
+      27,
+      11,
+      0,
+      12,
       0,
       "VIDEO"
     ]
@@ -343,10 +1214,10 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.7,
+      "scale": 0.45,
       "offset": [
-        10,
-        10
+        60,
+        520
       ]
     }
   },
