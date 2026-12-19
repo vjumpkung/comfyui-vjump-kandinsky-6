@@ -1,135 +1,71 @@
-"""Kandinsky 6.0 VSR DiT: the text-free Kandinsky 5 visual transformer with a pi-Flow multi-grid output head.
+"""Kandinsky 6 VideoSR 2.0 transformer on ComfyUI's native Kandinsky 5 blocks."""
 
-Parameter names are those of the released transformer (Diffusers bundle `transformer/`), so the converted file loads
-without a key map. Uses ComfyUI's native Kandinsky 5 dense attention and mixed-precision projections.
-"""
+import json
 
 import torch
-import torch.nn.functional as F
 from torch import nn
 
-import comfy.model_management
+import comfy.latent_formats
+import comfy.model_base
 import comfy.model_prefetch
-from comfy.ldm.kandinsky5.model import SelfAttention, apply_scale_shift_norm, get_freqs
+import comfy.ops
+import comfy.supported_models
+import comfy.utils
+from comfy.ldm.kandinsky5.model import (
+    FeedForward,
+    Kandinsky5,
+    Modulation,
+    SelfAttention,
+    TimeEmbeddings,
+    apply_gate_sum,
+    apply_scale_shift_norm,
+    get_shift_scale_gate,
+)
+
+from ..detection import to_native_state_dict
 
 
-class TimestepEmbedder(nn.Module):
-    def __init__(self, model_dim, time_dim, operations, device):
+class VideoSRLatent(comfy.latent_formats.LatentFormat):
+    latent_channels = 64
+    latent_dimensions = 3
+    scale_factor = 1.0
+    spacial_downscale_ratio = 16
+    temporal_downscale_ratio = 4
+
+
+class VideoSRBlock(nn.Module):
+    def __init__(self, model_dim, time_dim, ff_dim, head_dim, settings):
         super().__init__()
-        self.linear_1 = operations.Linear(
-            model_dim, time_dim, device=device, dtype=torch.float32
+        operations = settings["operations"]
+        fp32 = dict(settings, dtype=torch.float32)
+        self.visual_modulation = Modulation(
+            time_dim, model_dim, 6, operation_settings=fp32
         )
-        self.linear_2 = operations.Linear(
-            time_dim, time_dim, device=device, dtype=torch.float32
-        )
-
-
-class TimeEmbeddings(nn.Module):
-    def __init__(self, model_dim, time_dim, operations, device):
-        super().__init__()
-        self.register_buffer("freqs", get_freqs(model_dim // 2), persistent=False)
-        self.timestep_embedder = TimestepEmbedder(
-            model_dim, time_dim, operations, device
-        )
-
-    def forward(self, time):
-        args = torch.outer(time.float(), self.freqs.to(time.device))
-        embed = torch.cat([torch.cos(args), torch.sin(args)], dim=-1)
-        return self.timestep_embedder.linear_2(
-            F.silu(self.timestep_embedder.linear_1(embed))
-        )
-
-
-class Modulation(nn.Module):
-    def __init__(self, time_dim, model_dim, num_params, operations, device):
-        super().__init__()
-        self.out_layer = operations.Linear(
-            time_dim, num_params * model_dim, device=device, dtype=torch.float32
-        )
-
-    def forward(self, time_embed):
-        return self.out_layer(F.silu(time_embed)).unsqueeze(1)
-
-
-class GELUProjection(nn.Module):
-    def __init__(self, dim, ff_dim, operations, device, dtype):
-        super().__init__()
-        self.proj = operations.Linear(
-            dim, ff_dim, bias=False, device=device, dtype=dtype
-        )
-
-
-class FeedForward(nn.Module):
-    def __init__(self, dim, ff_dim, operations, device, dtype):
-        super().__init__()
-        # net.1 is the reference's Dropout(0.0); kept as a slot so the checkpoint's net.2 keeps its index
-        self.net = nn.ModuleList(
-            [
-                GELUProjection(dim, ff_dim, operations, device, dtype),
-                nn.Identity(),
-                operations.Linear(ff_dim, dim, bias=False, device=device, dtype=dtype),
-            ]
-        )
-
-    def forward(self, x):
-        return self.net[2](F.gelu(self.net[0].proj(x)))
-
-
-class TransformerBlock(nn.Module):
-    def __init__(
-        self, model_dim, time_dim, ff_dim, head_dim, operations, device, dtype
-    ):
-        super().__init__()
-        self.visual_modulation = Modulation(time_dim, model_dim, 6, operations, device)
         self.self_attention_norm = operations.LayerNorm(
             model_dim, elementwise_affine=False
         )
         self.self_attention = SelfAttention(
-            model_dim, head_dim, dict(operations=operations, device=device, dtype=dtype)
+            model_dim, head_dim, operation_settings=settings
         )
         self.feed_forward_norm = operations.LayerNorm(
             model_dim, elementwise_affine=False
         )
-        self.feed_forward = FeedForward(model_dim, ff_dim, operations, device, dtype)
+        self.feed_forward = FeedForward(model_dim, ff_dim, operation_settings=settings)
 
-    def forward(self, x, time_embed, rope, dtype, transformer_options):
-        """x: (B, S, D) float32 residual stream."""
-        shift, scale, gate, ff_shift, ff_scale, ff_gate = self.visual_modulation(
-            time_embed
-        ).chunk(6, dim=-1)
-        out = apply_scale_shift_norm(self.self_attention_norm, x, scale, shift).to(
-            dtype
+    def forward(self, x, time, freqs, dtype, transformer_options):
+        attn, ff = self.visual_modulation(time).chunk(2, dim=-1)
+        shift, scale, gate = get_shift_scale_gate(attn)
+        out = apply_scale_shift_norm(self.self_attention_norm, x, scale, shift)
+        out = self.self_attention(
+            out.to(dtype), freqs, transformer_options=transformer_options
         )
-        x = torch.addcmul(x, gate, self.self_attention(out, rope, transformer_options))
-        out = apply_scale_shift_norm(self.feed_forward_norm, x, ff_scale, ff_shift).to(
-            dtype
-        )
-        return torch.addcmul(x, ff_gate, self.feed_forward(out))
+        x = apply_gate_sum(x, out, gate)
+        shift, scale, gate = get_shift_scale_gate(ff)
+        out = apply_scale_shift_norm(self.feed_forward_norm, x, scale, shift)
+        return apply_gate_sum(x, self.feed_forward(out.to(dtype)), gate)
 
 
-class VisualEmbeddings(nn.Module):
-    def __init__(self, visual_dim, model_dim, operations, device, dtype):
-        super().__init__()
-        self.in_layer = operations.Linear(
-            visual_dim, model_dim, device=device, dtype=dtype
-        )
-
-
-class OutLayer(nn.Module):
-    def __init__(self, model_dim, time_dim, out_dim, operations, device, dtype):
-        super().__init__()
-        self.modulation = Modulation(time_dim, model_dim, 2, operations, device)
-        self.norm = operations.LayerNorm(model_dim, elementwise_affine=False)
-        self.out_layer = operations.Linear(
-            model_dim, out_dim, device=device, dtype=dtype
-        )
-
-
-class KandinskyVSRDiT(nn.Module):
-    """Patch (1, 1, 1): one token per latent pixel. forward takes the model input (B, T, H, W, 2C + 1) channels last
-    in the compute dtype and a timestep (B,) on the reference's t * 1000 scale, and returns (B, T, H, W, n_grid * C):
-    channel g * C + c of the output is grid point g of channel c."""
-
+class VideoSRTransformer(Kandinsky5):
     def __init__(
         self,
         in_visual_dim=64,
@@ -139,80 +75,172 @@ class KandinskyVSRDiT(nn.Module):
         ff_dim=7168,
         num_visual_blocks=32,
         axes_dims=(16, 24, 24),
-        rope_scale=(1.0, 2.0, 2.0),
-        device=None,
+        rope_scale_factor=(1.0, 2.0, 2.0),
         dtype=None,
+        device=None,
         operations=None,
+        **kwargs,
     ):
-        super().__init__()
-        head_dim = sum(axes_dims)
-        self.axes_dims = tuple(axes_dims)
-        self.rope_scale = tuple(rope_scale)
-        self.time_embeddings = TimeEmbeddings(model_dim, time_dim, operations, device)
-        # the learned constant that replaced the pooled text embedding of the text model (dit.py:483)
+        super().__init__(
+            in_visual_dim=in_visual_dim,
+            out_visual_dim=in_visual_dim * n_grid,
+            visual_embed_dim=2 * in_visual_dim + 1,
+            patch_size=(1, 1, 1),
+            num_text_blocks=0,
+            num_visual_blocks=0,
+            time_dim=time_dim,
+            model_dim=model_dim,
+            ff_dim=ff_dim,
+            axes_dims=axes_dims,
+            rope_scale_factor=rope_scale_factor,
+            dtype=dtype,
+            device=device,
+            operations=operations,
+        )
+        del self.text_embeddings, self.pooled_text_embeddings
+        settings = dict(operations=operations, device=device, dtype=dtype)
+        fp32 = dict(settings, dtype=torch.float32)
+        self.n_grid = n_grid
+        self.time_embeddings = TimeEmbeddings(
+            model_dim, time_dim, operation_settings=fp32
+        )
+        # replaces the pooled text embedding of the text model
         self.pooled_bias = nn.Parameter(
-            torch.empty(time_dim, device=device, dtype=dtype)
+            torch.empty(time_dim, device=device, dtype=torch.float32)
         )
-        self.visual_embeddings = VisualEmbeddings(
-            2 * in_visual_dim + 1, model_dim, operations, device, dtype
+        self.out_layer.modulation = Modulation(
+            time_dim, model_dim, 2, operation_settings=fp32
         )
-        self.visual_transformer_blocks = nn.ModuleList(
-            [
-                TransformerBlock(
-                    model_dim, time_dim, ff_dim, head_dim, operations, device, dtype
-                )
-                for _ in range(num_visual_blocks)
-            ]
-        )
-        self.out_layer = OutLayer(
-            model_dim, time_dim, in_visual_dim * n_grid, operations, device, dtype
+        head_dim = sum(axes_dims)
+        self.visual_transformer_blocks.extend(
+            VideoSRBlock(model_dim, time_dim, ff_dim, head_dim, settings)
+            for _ in range(num_visual_blocks)
         )
 
-    def rope(self, t, h, w, device):
-        """RoPE3D of nn.py:481: per-axis angles pos * freq / scale in fp32, as (1, T*H*W, 1, head_dim/2, 2, 2) in
-        raster order."""
-        args = []
-        for size, axis_dim, scale, view in zip(
-            (t, h, w),
-            self.axes_dims,
-            self.rope_scale,
-            ((t, 1, 1), (1, h, 1), (1, 1, w)),
-        ):
-            freqs = get_freqs(axis_dim // 2).to(device)
-            angles = (
-                torch.outer(
-                    torch.arange(size, device=device, dtype=torch.float32), freqs
-                )
-                / scale
-            )
-            args.append(angles.view(*view, -1).expand(t, h, w, -1))
-        args = torch.cat(args, dim=-1)
-        cos, sin = torch.cos(args), torch.sin(args)
-        return torch.stack([cos, -sin, sin, cos], dim=-1).view(
-            1, t * h * w, 1, -1, 2, 2
+    def _forward(
+        self,
+        x,
+        timestep,
+        context=None,
+        y=None,
+        time_dim_replace=None,
+        transformer_options={},
+        collapse_grids=True,
+        **kwargs,
+    ):
+        dtype, (b, c, t, h, w) = x.dtype, x.shape
+        freqs = self.rope_encode_3d(
+            t,
+            h,
+            w,
+            device=x.device,
+            dtype=torch.float32,
+            transformer_options=transformer_options,
         )
-
-    def forward(self, x, timestep, transformer_options={}):
-        dtype = x.dtype
-        b, t, h, w, _ = x.shape
-        time_embed = self.time_embeddings(timestep) + comfy.model_management.cast_to(
-            self.pooled_bias, torch.float32, x.device
-        )
-        visual = self.visual_embeddings.in_layer(x).flatten(1, 3)
-        rope = self.rope(t, h, w, x.device)
-        visual = visual.float()
+        time = self.time_embeddings(timestep, torch.float32)
+        time = time + comfy.ops.cast_to_input(self.pooled_bias, time)
+        # the conditioning and mask channels are zero: the input is the latent alone
+        x = torch.cat([x, x.new_zeros(b, c + 1, t, h, w)], dim=1)
+        # keep the residual stream in float32
+        hidden = self.visual_embeddings(x).flatten(1, 3).float()
         blocks = self.visual_transformer_blocks
-        prefetch_queue = comfy.model_prefetch.make_prefetch_queue(
+        transformer_options.update(total_blocks=len(blocks), block_type="double")
+        queue = comfy.model_prefetch.make_prefetch_queue(
             list(blocks), x.device, transformer_options
         )
-        for block in blocks:
-            comfy.model_prefetch.prefetch_queue_pop(
-                prefetch_queue, x.device, block, dtype
-            )
-            visual = block(visual, time_embed, rope, dtype, transformer_options)
-        comfy.model_prefetch.prefetch_queue_pop(prefetch_queue, x.device, None)
-        shift, scale = self.out_layer.modulation(time_embed).chunk(2, dim=-1)
-        visual = apply_scale_shift_norm(self.out_layer.norm, visual, scale, shift).to(
-            dtype
+        for index, block in enumerate(blocks):
+            transformer_options["block_index"] = index
+            comfy.model_prefetch.prefetch_queue_pop(queue, x.device, block, dtype)
+            hidden = block(hidden, time, freqs, dtype, transformer_options)
+        comfy.model_prefetch.prefetch_queue_pop(queue, x.device, None)
+        shift, scale = self.out_layer.modulation(time).unsqueeze(1).chunk(2, dim=-1)
+        hidden = apply_scale_shift_norm(self.out_layer.norm, hidden, scale, shift)
+        out = self.out_layer.out_layer(hidden.to(dtype))
+        out = out.view(b, t, h, w, -1).movedim(-1, 1)
+        # channel g * c + k is grid point g of latent channel k
+        return out.unflatten(1, (self.n_grid, c)).mean(1) if collapse_grids else out
+
+
+class VideoSRModel(comfy.model_base.KandinskyImageSR):
+    def __init__(self, config, device=None):
+        comfy.model_base.BaseModel.__init__(
+            self,
+            config,
+            comfy.model_base.ModelType.FLOW_NOISY_LATENT,
+            device=device,
+            unet_model=VideoSRTransformer,
         )
-        return self.out_layer.out_layer(visual).view(b, t, h, w, -1)
+        self.piflow = config.piflow
+
+    def memory_required(self, input_shape, cond_shapes={}):
+        # one tile plus the clip state
+        t, h, w = input_shape[2:]
+        return (
+            2 * 2**30 + min(t, 31) * min(h * w, 32 * 48) * 53 * 1024 + t * h * w * 1024
+        )
+
+
+class VideoSRConfig(comfy.supported_models.Kandinsky5):
+    unet_config = {"image_model": "kandinsky6_vsr"}
+    latent_format = VideoSRLatent
+
+    def get_model(self, state_dict, prefix="", device=None):
+        return VideoSRModel(self, device=device)
+
+    def process_unet_state_dict(self, state_dict):
+        return comfy.utils.state_dict_prefix_replace(
+            to_native_state_dict(state_dict),
+            {"visual_blocks.": "visual_transformer_blocks."},
+        )
+
+
+# Released VideoSR 2.0 settings, used for any key a checkpoint does not embed.
+RELEASED_SETTINGS = {
+    "architecture": {
+        "in_visual_dim": 64,
+        "time_dim": 512,
+        "model_dim": 1792,
+        "ff_dim": 7168,
+        "num_visual_blocks": 32,
+        "axes_dims": [16, 24, 24],
+        "n_grid": 10,
+    },
+    "rope_scale": [1.0, 2.0, 2.0],
+    "sr": {"lq_noise_scale": 0.7, "lq_noise_type": "ddpm"},
+    "sampler": {
+        "type": "piflow",
+        "nfe": 2,
+        "shift": 5.0,
+        "num_policy_substeps": 128,
+        "final_step_size_scale": 0.5,
+        "eps": 1e-6,
+    },
+}
+
+
+def detect_video_sr(sd, metadata):
+    if "pooled_bias" not in sd:
+        return None
+    metadata = metadata or {}
+    architecture, rope_scale, sr, sampler = (
+        json.loads(metadata[key]) if key in metadata else value
+        for key, value in RELEASED_SETTINGS.items()
+    )
+    if sampler["type"] != "piflow":
+        raise ValueError(f"VideoSR sampler {sampler['type']!r} is not supported.")
+    if sr["lq_noise_type"] != "ddpm":
+        raise ValueError(
+            f"VideoSR noise type {sr['lq_noise_type']!r} is not supported."
+        )
+    config = VideoSRConfig(
+        {
+            "image_model": "kandinsky6_vsr",
+            **architecture,
+            "rope_scale_factor": rope_scale,
+        }
+    )
+    config.sampling_settings.update(
+        shift=sampler["shift"], noise_scale=sr["lq_noise_scale"]
+    )
+    config.piflow = sampler
+    return config

@@ -5,16 +5,20 @@ GNU General Public License v3.0 (see ../LICENSE), except for the parts below.
 The video I/O in that project derives from ComfyUI-ReCaVSR (GPL-3.0).
 https://github.com/PedroMarinhoDev/ComfyUI-ReCaVSR
 
-Modified 2026-12-19 for comfyui-vjump-kandinsky-6. Changes include native
-Kandinsky 5 attention, single-device execution, a single upscaler selection,
-adjustable window overlap, streaming I/O, and original frame rate preservation.
+Modified 2026-12-19 for comfyui-vjump-kandinsky-6. Changes include building the
+transformer on ComfyUI's native Kandinsky 5 blocks and attention, loading the VAE
+and latent upscaler as ComfyUI VAE and latent upscale models, and tiled sampling
+through ComfyUI's sampler interface with adjustable window and tile overlap.
 
 The transformer, KVAE, latent upscaler, sampling math and tiling in model.py,
-kvae.py, latent_upscaler.py, sampler.py and pipeline.py derive from
+kvae.py, latent_upscaler.py and sampling.py derive from
 Kandinsky 6.0 Video Super-Resolution by kandinskylab.
 https://github.com/kandinskylab/kandinsky-video-sr
 Copyright (c) 2026 kandinskylab. MIT License (see LICENSE-MIT).
 
-No weights are included. The single-file model layout and conversion tools are at
+No weights are included. The loaders also read the VideoSR 2.0 single-file weights
+that WAS repackaged from the same Kandinsky Lab release (MIT):
+https://huggingface.co/WAS/was-node-suite-weights/tree/main/models/kandinsky6
+The single-file model layout and conversion tools are at
 https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI
 https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR/tree/a5ab693585df5d53686057f3edf5aae8bcbe66a1/tools
