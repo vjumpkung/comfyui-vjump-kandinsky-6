@@ -23,6 +23,7 @@ from .core_contract import (
 )
 from .detection import detect_kandinsky6, to_native_state_dict
 from .model import Kandinsky6NativeAVDiT
+from .video_sr.model import detect_video_sr
 
 
 class Kandinsky6Model(comfy.model_base.Kandinsky5):
@@ -97,11 +98,11 @@ def load_model(path, disable_dynamic=False):
     prefixed = comfy.utils.state_dict_prefix_replace(sd, {prefix: ""}, filter_keys=True)
     if prefixed:
         sd, _ = comfy.utils.convert_old_quants(prefixed, "", metadata=metadata)
-    config = detect_kandinsky6(sd, "")
+    k6 = detect_kandinsky6(sd, "")
+    config = Kandinsky6Config(k6) if k6 is not None else detect_video_sr(sd, metadata)
     if config is None:
-        raise ValueError("Select a Kandinsky 6 video+audio diffusion model.")
+        raise ValueError("Select a Kandinsky 6 video+audio or VideoSR diffusion model.")
 
-    config = Kandinsky6Config(config)
     config.quant_config = comfy.utils.detect_layer_quantization(sd, "")
     device = mm.get_torch_device()
     offload = mm.unet_offload_device()
